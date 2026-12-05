@@ -417,7 +417,11 @@ def main():
     parser.add_argument("--metadata", type=Path, default=ROOT / "scripts" / "report_metadata.json")
     parser.add_argument("--output", type=Path, default=ROOT / "output" / "pdf" / "Booklol-report.pdf")
     args = parser.parse_args()
-    metadata = json.loads(args.metadata.read_text(encoding="utf-8-sig")) if args.metadata.exists() else {}
+    metadata_path = args.metadata
+    local_metadata = ROOT / "scripts" / "report_metadata.local.json"
+    if metadata_path == parser.get_default("metadata") and local_metadata.exists():
+        metadata_path = local_metadata
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8-sig")) if metadata_path.exists() else {}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     cases = {scale: load_case(scale) for scale in ("S", "M")}
     story = []

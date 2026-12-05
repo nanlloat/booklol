@@ -11,3 +11,6 @@ tmp/
 
 # Report PDF is submitted separately (not tracked)
 output/pdf/
+
+# Local report metadata with student IDs (never commit)
+scripts/report_metadata.local.json

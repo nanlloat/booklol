@@ -99,7 +99,7 @@ The homepage photograph in `app/static/images/bookshop-hero-library.jpg` was sup
 
 ## Build the report
 
-Fill `scripts/report_metadata.json` with the roster, undergraduate majors, contributions, repository URL and video URL. Each member entry has `name`, `major` and `contribution`. Use the assigned group identifier in the PDF filename.
+`scripts/report_metadata.json` is the tracked template: it carries member names, majors, contributions and the deliverable URLs, but deliberately leaves student IDs blank. Copy it to `scripts/report_metadata.local.json`, fill in the student IDs there, and keep that file out of version control — it is already listed in `.gitignore`, and `build_report.py` picks it up automatically when `--metadata` is not given. Use the assigned group identifier in the PDF filename.
 
 ```powershell
 python -m pip install reportlab
