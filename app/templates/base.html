@@ -1,33 +1,37 @@
 <!doctype html>
-<html lang="zh-Hans">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1a3128">
-  <title>{% block title %}Booklol 书房{% endblock %}</title>
+  <meta name="theme-color" content="#ffffff">
+  <title>{% block title %}Booklol{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=stylesheet_version) }}">
   <script src="{{ url_for('static', filename='covers.js') }}" defer></script>
   {% block extra_head %}{% endblock %}
 </head>
 <body>
-  <a class="skip-link" href="#main-content">跳至主要内容</a>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="{{ url_for('catalog') }}" aria-label="Booklol 书房首页">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span class="wordmark">Booklol <span>书房</span></span>
+      <a class="brand" href="{{ url_for('catalog') }}" aria-label="Booklol home">
+        <span class="brand-mark" aria-hidden="true">
+          <span class="brand-spine brand-spine-one"></span>
+          <span class="brand-spine brand-spine-two"></span>
+          <span class="brand-spine brand-spine-three"></span>
+        </span>
+        <span class="wordmark">Booklol</span>
       </a>
-      <nav class="primary-nav" aria-label="主导航">
-        <a href="{{ url_for('catalog') }}"{% if request.endpoint in ('catalog', 'work') %} aria-current="page"{% endif %}>馆藏书目</a>
-        <a href="{{ url_for('benchmarks.overview') }}"{% if request.endpoint == 'benchmarks.overview' %} aria-current="page"{% endif %}>数据库实验</a>
+      <nav class="primary-nav" aria-label="Primary">
+        <a href="{{ url_for('catalog') }}"{% if request.endpoint in ('catalog', 'work') %} aria-current="page"{% endif %}>Catalog</a>
         {% if g.viewer and g.viewer.role == 'reader' %}
-        <a href="{{ url_for('account') }}"{% if request.endpoint in ('account', 'order_details') %} aria-current="page"{% endif %}>我的书房</a>
-        <a href="{{ url_for('cart') }}"{% if request.endpoint == 'cart' %} aria-current="page"{% endif %}>购物袋{% if cart_count|default(0) %} <span class="nav-count">{{ cart_count }}</span>{% endif %}</a>
+        <a href="{{ url_for('account') }}"{% if request.endpoint in ('account', 'order_details') %} aria-current="page"{% endif %}>My account</a>
+        <a href="{{ url_for('cart') }}"{% if request.endpoint == 'cart' %} aria-current="page"{% endif %}>Bag{% if cart_count|default(0) %} <span class="nav-count">{{ cart_count }}</span>{% endif %}</a>
         {% elif g.viewer and g.viewer.role == 'clerk' %}
-        <a href="{{ url_for('staff.dashboard') }}"{% if request.endpoint == 'staff.dashboard' %} aria-current="page"{% endif %}>店员概览</a>
-        <a href="{{ url_for('staff.inventory') }}"{% if request.endpoint in ('staff.inventory', 'staff.add_copy', 'staff.edit_copy') %} aria-current="page"{% endif %}>库存管理</a>
-        <a href="{{ url_for('overdue') }}"{% if request.endpoint == 'overdue' %} aria-current="page"{% endif %}>逾期名单</a>
-        <a href="{{ url_for('staff.activity') }}"{% if request.endpoint in ('staff.activity', 'staff.order_detail') %} aria-current="page"{% endif %}>业务记录</a>
+        <a href="{{ url_for('benchmarks.overview') }}"{% if request.endpoint == 'benchmarks.overview' %} aria-current="page"{% endif %}>Experiments</a>
+        <a href="{{ url_for('staff.dashboard') }}"{% if request.endpoint == 'staff.dashboard' %} aria-current="page"{% endif %}>Staff</a>
+        <a href="{{ url_for('staff.inventory') }}"{% if request.endpoint in ('staff.inventory', 'staff.add_copy', 'staff.edit_copy') %} aria-current="page"{% endif %}>Inventory</a>
+        <a href="{{ url_for('overdue') }}"{% if request.endpoint == 'overdue' %} aria-current="page"{% endif %}>Overdue</a>
+        <a href="{{ url_for('staff.activity') }}"{% if request.endpoint in ('staff.activity', 'staff.order_detail') %} aria-current="page"{% endif %}>Activity</a>
         {% endif %}
       </nav>
       <form class="demo-form" method="post" action="{{ url_for('demo_session') }}">
@@ -35,14 +39,14 @@
         {% if request.endpoint == 'work' and request.view_args %}
         <input type="hidden" name="work_id" value="{{ request.view_args.work_id }}">
         {% endif %}
-        <label for="demo-user">演示身份</label>
+        <label for="demo-user">Demo identity</label>
         <select id="demo-user" name="username">
-          <option value="">访客</option>
-          {% for user, name in [('alice', 'Alice'), ('bob', 'Bob'), ('carol', 'Carol'), ('dave', 'Dave'), ('shop_clerk', '店员 Alex')] %}
+          <option value="">Guest</option>
+          {% for user, name in [('alice', 'Alice'), ('bob', 'Bob'), ('carol', 'Carol'), ('dave', 'Dave'), ('shop_clerk', 'Clerk (Alex)')] %}
           <option value="{{ user }}"{% if g.viewer and g.viewer.username == user %} selected{% endif %}>{{ name }}</option>
           {% endfor %}
         </select>
-        <button class="button secondary" type="submit">切换</button>
+        <button class="button secondary" type="submit">Switch</button>
       </form>
     </div>
   </header>
@@ -54,8 +58,7 @@
   </main>
   <footer class="site-footer">
     <div class="container footer">
-      <span>Booklol <span>书房</span></span>
-      <a href="{{ url_for('benchmarks.overview') }}">数据库实验 ↗</a>
+      <span>Booklol</span>
     </div>
   </footer>
 </body>

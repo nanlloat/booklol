@@ -144,6 +144,9 @@ def offer_to_queue(cursor, work_id, copy_id):
 
 def cover_image(value):
     if value:
+        # Local files are produced by scripts/cache_covers.py so the demo works offline.
+        if value.startswith("/static/covers/"):
+            return value
         try:
             url = urlsplit(value)
         except ValueError:
@@ -352,9 +355,9 @@ def create_app():
         with transaction() as cursor:
             copy = lock_copy(cursor, work_id, copy_id)
             if copy["status"] != "available":
-                raise StockConflict("这本副本目前不可借。")
+                raise StockConflict("This copy cannot be borrowed right now.")
             open_loan(cursor, copy_id, g.viewer["member_id"])
-        flash("借阅成功，应还日为 30 天后。", "success")
+        flash("Borrowed. Due in 30 days.", "success")
         return redirect(url_for("account"), code=303)
 
     @app.post("/works/<int:work_id>/copies/<int:copy_id>/checkout")
@@ -363,10 +366,10 @@ def create_app():
         with transaction() as cursor:
             copy = lock_copy(cursor, work_id, copy_id)
             if copy["status"] != "for_sale":
-                raise StockConflict("这本副本目前不可售。")
+                raise StockConflict("This copy is not for sale right now.")
             create_paid_order(cursor, g.viewer["member_id"], [copy])
         forget_purchased_copies({copy_id})
-        flash("演示结账成功，成交价已记录。", "success")
+        flash("Checkout complete. Sale prices recorded.", "success")
         return redirect(url_for("account"), code=303)
 
     @app.post("/works/<int:work_id>/reserve")
@@ -382,12 +385,12 @@ def create_app():
                 (work_id,),
             )
             if cursor.fetchone() is not None:
-                raise StockConflict("这部作品目前有可借副本。")
+                raise StockConflict("This title already has borrowable copies.")
             cursor.execute(
                 "INSERT INTO reservations (work_id, member_id) VALUES (%s, %s)",
                 (work_id, g.viewer["member_id"]),
             )
-        flash("已加入预约队列。", "success")
+        flash("Added to the reservation queue.", "success")
         return redirect(url_for("work", work_id=work_id), code=303)
 
     @app.post("/works/<int:work_id>/reservations/<int:reservation_id>/cancel")
@@ -403,8 +406,8 @@ def create_app():
                 (reservation_id, work_id, g.viewer["member_id"]),
             )
             if cursor.rowcount != 1:
-                raise StockConflict("这条预约已变更，或不属于当前读者。")
-        flash("预约已取消。", "success")
+                raise StockConflict("This reservation has changed or belongs to another reader.")
+        flash("Reservation cancelled.", "success")
         return redirect(url_for("account", _anchor="reservations"), code=303)
 
     @app.post("/works/<int:work_id>/review")
@@ -413,7 +416,7 @@ def create_app():
         rating = request.form.get("rating", type=int)
         comment = request.form.get("comment", "").strip()
         if rating not in range(1, 6) or len(comment) > 300:
-            return render_template("error.html", heading="请检查书评", message="评分须为 1–5 星，书评最多 300 个字符。"), 400
+            return render_template("error.html", heading="Check your review", message="Rating must be between 1 and 5. Review text is limited to 300 characters."), 400
         with transaction() as cursor:
             lock_work(cursor, work_id)
             cursor.execute(
@@ -423,7 +426,7 @@ def create_app():
                 """,
                 (work_id, g.viewer["member_id"], rating, comment or None, rating, comment or None),
             )
-        flash("书评已保存。", "success")
+        flash("Review saved.", "success")
         return redirect(url_for("work", work_id=work_id, _anchor="reviews"), code=303)
 
     @app.get("/account")
@@ -492,7 +495,7 @@ def create_app():
                 (work_id, member_id),
             )
             if cursor.fetchone():
-                raise StockConflict("已有其他读者预约这本书，请按原日期归还。")
+                raise StockConflict("Another reader is waiting for this title. Return it by the original due date.")
             cursor.execute(
                 """
                 UPDATE loans SET due_date = due_date + INTERVAL 30 DAY, renew_count = renew_count + 1
@@ -502,8 +505,8 @@ def create_app():
                 (copy_id, member_id, loan_id),
             )
             if cursor.rowcount != 1:
-                raise StockConflict("请确认这笔借阅仍有效、未逾期，且尚未用完两次续借。")
-        flash("续借成功，应还日期延后 30 天。", "success")
+                raise StockConflict("The loan must be current, not overdue, and renewed fewer than twice.")
+        flash("Renewed. Due date extended by 30 days.", "success")
         return redirect(url_for("account"), code=303)
 
     @app.post("/works/<int:work_id>/copies/<int:copy_id>/return")
@@ -515,7 +518,7 @@ def create_app():
         with transaction() as cursor:
             copy = lock_copy(cursor, work_id, copy_id)
             if copy["status"] != "on_loan":
-                raise StockConflict("这本副本当前没有未结借阅。")
+                raise StockConflict("This copy has no open loan.")
             cursor.execute(
                 """
                 UPDATE loans SET return_date = CURRENT_DATE
@@ -524,11 +527,11 @@ def create_app():
                 (copy_id, g.viewer["member_id"], loan_id),
             )
             if cursor.rowcount != 1:
-                raise StockConflict("借阅记录已变化，或你不是当前借阅者。")
+                raise StockConflict("The loan has changed or does not belong to you.")
             transferred = offer_to_queue(cursor, work_id, copy_id)
             if not transferred:
                 cursor.execute("UPDATE copies SET status = 'available' WHERE copy_id = %s", (copy_id,))
-        flash("已归还，副本已转借给预约队首。" if transferred else "已归还，副本恢复为可借。", "success")
+        flash("Returned. The copy went to the first reader in the queue." if transferred else "Returned. The copy is available again.", "success")
         return redirect(url_for("account"), code=303)
 
     @app.get("/staff/overdue")
@@ -548,16 +551,16 @@ def create_app():
 
     @app.errorhandler(StockConflict)
     def stock_conflict(error):
-        return render_template("error.html", heading="操作冲突", message=str(error)), 409
+        return render_template("error.html", heading="Conflict", message=str(error)), 409
 
     @app.errorhandler(pymysql.MySQLError)
     def database_error(error):
         if isinstance(error, pymysql.IntegrityError) and error.args[0] == 1062:
-            return render_template("error.html", heading="操作冲突", message="已有相同的有效借阅或预约。"), 409
+            return render_template("error.html", heading="Conflict", message="An identical active loan or reservation already exists."), 409
         if error.args[0] in (1205, 1213):
-            return render_template("error.html", heading="资源繁忙", message="事务已回滚，可以重新操作。"), 409
+            return render_template("error.html", heading="Busy", message="The transaction was rolled back. Please try again."), 409
         app.logger.error("Database request failed", exc_info=error)
-        return render_template("error.html", heading="数据库暂时无法访问", message="请检查数据库连接和初始化。"), 503
+        return render_template("error.html", heading="Database unavailable", message="Check the database connection and that the schema is loaded."), 503
 
     app.register_blueprint(benchmarks)
     register_commerce(

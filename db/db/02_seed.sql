@@ -143,6 +143,11 @@ UPDATE editions
 SET cover_url = CONCAT('https://covers.openlibrary.org/b/isbn/', isbn, '-M.jpg?default=false')
 WHERE edition_id BETWEEN 1 AND 12 AND isbn NOT LIKE 'DEMO-%';
 
+-- Covers shipped with the repository (app/static/covers). Regenerate with scripts/cache_covers.py.
+UPDATE editions SET cover_url = CONCAT('/static/covers/', isbn, '.jpg')
+WHERE isbn IN ('9780441478125', '9780547773742', '9780061054884', '9781449373320', '9780132350884',
+               '9780262011532', '9780547928227', '9780547928210', '9780547928203', '9780547928197');
+
 INSERT INTO editions (edition_id, work_id, isbn, list_price, format)
 SELECT 100 + work_id, work_id, CONCAT('DEMO-ISBN-', LPAD(work_id, 4, '0'), '-1'),
        24.50 + MOD(work_id * 7, 33), 'paperback'

@@ -1,5 +1,5 @@
 {
-  "started_utc": "2026-11-12T15:24:41.940444+00:00",
+  "started_utc": "2026-12-02T16:34:19.651498+00:00",
   "database": "booklol",
   "status": "PASS",
   "verified": [
@@ -20,7 +20,7 @@
     "cart_rejects_partial_sale_when_a_copy_is_no_longer_available",
     "multi_copy_checkout_with_price_snapshots_and_private_order_details",
     "staff_activity_filters_and_sales_csv",
-    "public_benchmark_dashboard"
+    "clerk_only_benchmark_dashboard_and_downloads"
   ],
   "initial_counts": {
     "works": 60,
@@ -29,11 +29,11 @@
     "non_english": 0
   },
   "concurrent_borrow_http_status": {
-    "alice": 303,
-    "bob": 409
-  },
-  "concurrent_checkout_http_status": {
     "alice": 409,
     "bob": 303
+  },
+  "concurrent_checkout_http_status": {
+    "alice": 303,
+    "bob": 409
   }
 }

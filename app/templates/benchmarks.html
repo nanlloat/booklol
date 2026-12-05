@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block title %}数据库性能实验 · Booklol 书房{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='benchmarks.css') }}">{% endblock %}
+{% block title %}Database performance experiments · Booklol{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='benchmarks.css', v=stylesheet_version) }}">{% endblock %}
 
 {% macro num(value, digits=0) %}{{ '{:,.{}f}'.format(value, digits) if value is not none else '—' }}{% endmacro %}
 
@@ -12,7 +12,7 @@
   </div>
   <ul class="bench-chart-rows" aria-hidden="true">
     {% for case in cases %}
-    <li><span>{{ case.workers }} 连接</span>
+    <li><span>{{ case.workers }} connections</span>
       <div class="bench-chart-track"><span style="--fill: {{ case[width] }}%"></span></div>
       <strong>{{ num(case[metric], digits) }}</strong>
     </li>
@@ -26,23 +26,23 @@
   <header class="bench-hero">
     <div>
       <p class="bench-hero-meta">Booklol · MySQL{% if load %} {{ load.version }}{% endif %}</p>
-      <h1>数据库性能实验</h1>
-      <p>并发访问下的吞吐与延迟，以及书目设计和索引的存储成本。</p>
+      <h1>Database performance experiments</h1>
+      <p>Throughput and latency under concurrent access, plus the storage cost of title design and indexes.</p>
     </div>
-    <a href="#benchmark-method" class="bench-method-link">测量口径 <span aria-hidden="true">↓</span></a>
+    <a href="#benchmark-method" class="bench-method-link">Methodology <span aria-hidden="true">↓</span></a>
   </header>
 
   <div class="bench-controls">
-    <nav aria-label="数据规模" class="bench-choice">
-      <span>数据规模</span>
+    <nav aria-label="Data scale" class="bench-choice">
+      <span>Data scale</span>
       <div class="bench-segmented">
         {% for option, label in scales.items() %}
-        <a href="{{ url_for('benchmarks.overview', scale=option, workload=workload) }}"{% if option == scale %} aria-current="page"{% endif %}><strong>{{ option|upper }}</strong> {{ label }}</a>
+        <a href="{{ url_for('benchmarks.overview', scale=option, workload=workload) }}"{% if option == scale %} aria-current="page"{% endif %}>{{ label }}</a>
         {% endfor %}
       </div>
     </nav>
-    <nav aria-label="负载类型" class="bench-choice">
-      <span>负载类型</span>
+    <nav aria-label="Workload type" class="bench-choice">
+      <span>Workload type</span>
       <div class="bench-segmented">
         {% for option, label in workloads.items() %}
         <a href="{{ url_for('benchmarks.overview', scale=scale, workload=option) }}"{% if option == workload %} aria-current="page"{% endif %}>{{ label }}</a>
@@ -50,40 +50,40 @@
       </div>
     </nav>
     {% if load %}
-    <p class="bench-dataset"><strong>{{ num(load.dataset.copies) }}</strong> 个副本 <span>·</span> <strong>{{ num(load.dataset.loans) }}</strong> 条借阅</p>
+    <p class="bench-dataset"><strong>{{ num(load.dataset.copies) }}</strong> copies <span>·</span> <strong>{{ num(load.dataset.loans) }}</strong> loans</p>
     {% endif %}
   </div>
 
   {% if peak or storage %}
   <dl class="bench-kpis">
     {% if peak %}
-    <div><dt>最高中位吞吐量</dt><dd>{{ num(peak.rate, 2) }} <small>次/秒</small></dd><dd class="bench-kpi-meta">{{ peak.workers }} 个并发连接</dd></div>
-    <div><dt>最高并发下的 p95 延迟</dt><dd>{{ num(cases[-1].p95, 2) }} <small>ms</small></dd><dd class="bench-kpi-meta">{{ cases[-1].workers }} 个并发连接</dd></div>
+    <div><dt>Peak median throughput</dt><dd>{{ num(peak.rate, 2) }} <small>ops/s</small></dd><dd class="bench-kpi-meta">{{ peak.workers }} concurrent connections</dd></div>
+    <div><dt>p95 latency at peak concurrency</dt><dd>{{ num(cases[-1].p95, 2) }} <small>ms</small></dd><dd class="bench-kpi-meta">{{ cases[-1].workers }} concurrent connections</dd></div>
     {% endif %}
     {% if storage %}
-    <div><dt>业务表总占用</dt><dd>{{ num(storage.totals.total, 2) }} <small>MiB</small></dd><dd class="bench-kpi-meta">{{ num(storage.totals.rows) }} 行业务数据</dd></div>
-    <div><dt>规范化书目节省</dt><dd>{{ num(storage.saved_pct, 2) }}<small>%</small></dd><dd class="bench-kpi-meta">相对同内容的宽表</dd></div>
+    <div><dt>Total business table footprint</dt><dd>{{ num(storage.totals.total, 2) }} <small>MiB</small></dd><dd class="bench-kpi-meta">{{ num(storage.totals.rows) }} rows of business data</dd></div>
+    <div><dt>Normalized title savings</dt><dd>{{ num(storage.saved_pct, 2) }}<small>%</small></dd><dd class="bench-kpi-meta">Against a wide table with the same content</dd></div>
     {% endif %}
   </dl>
   {% endif %}
 
   <section class="bench-section" aria-labelledby="bench-load-title">
     <div class="bench-section-heading">
-      <div><h2 id="bench-load-title">并发压力测试</h2>
-        {% if cases %}<p>各并发档位重复测试，图中展示每档的中位结果。</p>{% endif %}
+      <div><h2 id="bench-load-title">Concurrent load test</h2>
+        {% if cases %}<p>Each concurrency level is tested repeatedly; charts show the median result for each level.</p>{% endif %}
       </div>
-      {% if cases %}<a class="bench-download" href="{{ url_for('benchmarks.download', scale=scale, kind='load') }}">下载负载 CSV <span aria-hidden="true">↓</span></a>{% endif %}
+      {% if cases %}<a class="bench-download" href="{{ url_for('benchmarks.download', scale=scale, kind='load') }}">Download load CSV <span aria-hidden="true">↓</span></a>{% endif %}
     </div>
     {% if cases %}
     <div class="bench-panel-grid">
-      {{ load_chart('成功吞吐量', '每秒完成的成功操作数', 'rate', 'rate_width', rate_ceiling, 0, 'tone-throughput') }}
-      {{ load_chart('p95 延迟', '成功操作的第 95 百分位延迟（ms）', 'p95', 'p95_width', p95_ceiling, 2, 'tone-latency') }}
+      {{ load_chart('Successful throughput', 'Successful operations completed per second', 'rate', 'rate_width', rate_ceiling, 0, 'tone-throughput') }}
+      {{ load_chart('p95 latency', '95th percentile latency of successful operations (ms)', 'p95', 'p95_width', p95_ceiling, 2, 'tone-latency') }}
     </div>
     <div class="bench-panel bench-load-evidence">
-      <div class="bench-table-scroll" tabindex="0" role="region" aria-label="并发测试实测数据">
+      <div class="bench-table-scroll" tabindex="0" role="region" aria-label="Concurrent test measurements">
         <table class="bench-table">
-          <caption class="sr-only">并发测试实测数据</caption>
-          <thead><tr><th scope="col">并发连接</th><th scope="col">重复</th><th scope="col">成功操作 / 秒</th><th scope="col">p95（ms）</th><th scope="col">测量错误</th></tr></thead>
+          <caption class="sr-only">Concurrent test measurements</caption>
+          <thead><tr><th scope="col">Connections</th><th scope="col">Repeats</th><th scope="col">Successful ops / s</th><th scope="col">p95 (ms)</th><th scope="col">Errors</th></tr></thead>
           <tbody>
             {% for case in cases %}
             <tr><th scope="row">{{ case.workers }}</th><td>{{ case.repeats }}</td><td>{{ num(case.rate, 2) }}</td><td>{{ num(case.p95, 2) }}</td><td>{{ num(case.errors) }} / {{ num(case.attempts) }}</td></tr>
@@ -92,55 +92,55 @@
         </table>
       </div>
       <div class="bench-error-note{% if errors or warmup_errors %} has-errors{% endif %}">
-        <div><strong>{{ num(errors) }} / {{ num(attempts) }} 次</strong>测量窗口错误（{{ num(error_pct, 4) }}%）<span class="bench-note-sep">·</span>预热另有 {{ num(warmup_errors) }} 次错误。</div>
-        {% if error_codes %}<p>{% for code, count in error_codes.items() %}{% if not loop.first %} · {% endif %}{% if code == 'checkout_return:1213' %}借还事务死锁（MySQL 1213）{% else %}<code>{{ code }}</code>{% endif %} × {{ count }}{% endfor %}</p>{% endif %}
+        <div><strong>{{ num(errors) }} / {{ num(attempts) }}</strong> errors in the measurement window ({{ num(error_pct, 4) }}%)<span class="bench-note-sep">·</span>{{ num(warmup_errors) }} additional errors during warmup.</div>
+        {% if error_codes %}<p>{% for code, count in error_codes.items() %}{% if not loop.first %} · {% endif %}{% if code == 'checkout_return:1213' %}Borrow and return transaction deadlock (MySQL 1213){% else %}<code>{{ code }}</code>{% endif %} × {{ count }}{% endfor %}</p>{% endif %}
       </div>
     </div>
     {% else %}
-    <p class="bench-panel bench-empty">这一规模和负载暂无测量记录。可切换条件，或在项目目录运行 <code>python scripts/run_experiments.py</code> 生成结果。</p>
+    <p class="bench-panel bench-empty">No measurements for this scale and workload. Change the filters, or run <code>python scripts/run_experiments.py</code> in the project directory to generate results.</p>
     {% endif %}
   </section>
 
   <section class="bench-section" aria-labelledby="bench-storage-title">
     <div class="bench-section-heading">
-      <div><h2 id="bench-storage-title">存储效率</h2>
-        {% if storage %}<p>以 InnoDB 页分配估算占用空间，并用同一批书目内容对照两种设计。</p>{% endif %}
+      <div><h2 id="bench-storage-title">Storage efficiency</h2>
+        {% if storage %}<p>Footprint is estimated from InnoDB page allocation, and two designs are compared using the same set of titles.</p>{% endif %}
       </div>
-      {% if storage %}<a class="bench-download" href="{{ url_for('benchmarks.download', scale=scale, kind='storage') }}">下载存储 TSV <span aria-hidden="true">↓</span></a>{% endif %}
+      {% if storage %}<a class="bench-download" href="{{ url_for('benchmarks.download', scale=scale, kind='storage') }}">Download storage TSV <span aria-hidden="true">↓</span></a>{% endif %}
     </div>
     {% if storage %}
     <div class="bench-panel-grid">
       <section class="bench-panel bench-storage-card" aria-labelledby="bench-model-title">
-        <h3 id="bench-model-title">书目规范化对照</h3>
-        <p>{{ num(storage.covered_works) }} 部作品 · {{ num(storage.normalized_copies) }} 个副本</p>
+        <h3 id="bench-model-title">Title normalization comparison</h3>
+        <p>{{ num(storage.covered_works) }} works · {{ num(storage.normalized_copies) }} copies</p>
         <dl class="bench-storage-rows">
           {% for version in storage.versions %}
           <div>
             <dt>{{ version.label }}</dt>
-            <dd><strong>{{ num(version.mib, 3) }} MiB</strong><small>{{ num(version.bytes_per_copy, 2) }} 字节 / 副本</small></dd>
+            <dd><strong>{{ num(version.mib, 3) }} MiB</strong><small>{{ num(version.bytes_per_copy, 2) }} bytes / copy</small></dd>
             <dd class="bench-storage-track" aria-hidden="true"><span class="{% if loop.last %}is-normalized{% endif %}" style="--fill: {{ version.bar_width }}%"></span></dd>
           </div>
           {% endfor %}
         </dl>
-        <p class="bench-card-note">逐副本比对，发现 {{ num(storage.mismatches) }} 行不一致。</p>
+        <p class="bench-card-note">Row-by-row comparison found {{ num(storage.mismatches) }} mismatched rows.</p>
       </section>
       <section class="bench-panel bench-storage-card" aria-labelledby="bench-footprint-title">
-        <h3 id="bench-footprint-title">业务表数据与索引</h3>
-        <p>{{ storage.tables|length }} 张表 · {{ num(storage.totals.rows) }} 行</p>
+        <h3 id="bench-footprint-title">Business table data and indexes</h3>
+        <p>{{ storage.tables|length }} tables · {{ num(storage.totals.rows) }} rows</p>
         <div class="bench-storage-track bench-stack" aria-hidden="true" style="--secondary: {{ storage.totals.secondary_pct }}%"><span></span><span></span></div>
         <dl class="bench-legend">
-          <div><dt><span class="bench-swatch" aria-hidden="true"></span>聚簇索引（含数据）</dt><dd>{{ num(storage.totals.clustered, 3) }} MiB</dd></div>
-          <div><dt><span class="bench-swatch is-secondary" aria-hidden="true"></span>二级索引</dt><dd>{{ num(storage.totals.secondary, 3) }} MiB</dd></div>
+          <div><dt><span class="bench-swatch" aria-hidden="true"></span>Clustered index (with data)</dt><dd>{{ num(storage.totals.clustered, 3) }} MiB</dd></div>
+          <div><dt><span class="bench-swatch is-secondary" aria-hidden="true"></span>Secondary indexes</dt><dd>{{ num(storage.totals.secondary, 3) }} MiB</dd></div>
         </dl>
-        <p class="bench-card-note">二级索引占总页分配的 {{ num(storage.totals.secondary_pct, 2) }}%。</p>
+        <p class="bench-card-note">Secondary indexes account for {{ num(storage.totals.secondary_pct, 2) }}% of total page allocation.</p>
       </section>
     </div>
     <details class="bench-panel bench-storage-details">
-      <summary>查看各业务表的存储明细</summary>
-      <div class="bench-table-scroll" tabindex="0" role="region" aria-label="业务表存储明细">
+      <summary>View storage details for each business table</summary>
+      <div class="bench-table-scroll" tabindex="0" role="region" aria-label="Business table storage details">
         <table class="bench-table">
-          <caption class="sr-only">业务表存储明细</caption>
-          <thead><tr><th scope="col">业务表</th><th scope="col">行数</th><th scope="col">聚簇（MiB）</th><th scope="col">二级（MiB）</th><th scope="col">总计（MiB）</th></tr></thead>
+          <caption class="sr-only">Business table storage details</caption>
+          <thead><tr><th scope="col">Business table</th><th scope="col">Rows</th><th scope="col">Clustered (MiB)</th><th scope="col">Secondary (MiB)</th><th scope="col">Total (MiB)</th></tr></thead>
           <tbody>
             {% for row in storage.tables %}
             <tr><th scope="row"><code>{{ row.name }}</code></th><td>{{ num(row.rows) }}</td><td>{{ num(row.clustered, 3) }}</td><td>{{ num(row.secondary, 3) }}</td><td>{{ num(row.total, 3) }}</td></tr>
@@ -150,15 +150,15 @@
       </div>
     </details>
     {% else %}
-    <p class="bench-panel bench-empty">这一规模暂无存储测量记录。可切换数据规模，或在项目目录运行 <code>python scripts/run_experiments.py</code>。</p>
+    <p class="bench-panel bench-empty">No storage measurements for this scale. Change the data scale, or run <code>python scripts/run_experiments.py</code> in the project directory.</p>
     {% endif %}
   </section>
 
   <section class="bench-section bench-method" id="benchmark-method" aria-labelledby="bench-method-title">
-    <h2 id="bench-method-title">测量口径</h2>
+    <h2 id="bench-method-title">Methodology</h2>
     <div>
-      <p><strong>压力测试</strong>　客户端以闭环方式直接访问本机 MySQL。只读负载查询可借库存和订单历史，混合负载加入约 10% 的借还事务。{% if load %}每组预热 {{ load.parameters.warmup_seconds|int }} 秒，计时 {{ load.parameters.duration_seconds|int }} 秒，重复 {{ load.parameters.repeats }} 次。{% endif %} p95 为各轮成功操作 p95 的中位数，错误单独计数。</p>
-      <p><strong>存储估算</strong>　空间按 InnoDB 分配的聚簇索引和二级索引页计算。书目对照采用相同的行格式与主键策略，节省比例适用于这一合成目录的书目结构。两组结果反映本次数据规模、工作负载与本机配置。</p>
+      <p><strong>Load test</strong> A closed-loop client queries the local MySQL instance directly. The read-only workload reads available inventory and order history; the mixed workload adds about 10% borrow and return transactions.{% if load %} Each group warms up for {{ load.parameters.warmup_seconds|int }} seconds, runs for {{ load.parameters.duration_seconds|int }} seconds and repeats {{ load.parameters.repeats }} times.{% endif %} p95 is the median of the per-round p95 values for successful operations; errors are counted separately.</p>
+      <p><strong>Storage estimate</strong> Space is calculated from the clustered and secondary index pages allocated by InnoDB. The title comparison uses the same row format and primary key strategy, and the savings ratio applies to the title structure of this synthetic catalog. Both sets of results reflect this data scale, workload and local machine configuration.</p>
     </div>
   </section>
 </div>

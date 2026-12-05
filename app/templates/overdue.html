@@ -1,36 +1,38 @@
 {% extends 'base.html' %}
-{% block title %}逾期名单 · Booklol{% endblock %}
+{% block title %}Overdue loans · Booklol{% endblock %}
 {% block content %}
-<a class="back" href="{{ url_for('staff.dashboard') }}">← 返回店员概览</a>
+<a class="back" href="{{ url_for('staff.dashboard') }}">← Back to staff overview</a>
 <section class="page-hero">
   <div>
-    <h1>逾期名单</h1>
-    <p>按逾期天数排列，最多展示 100 条未归还记录。</p>
+    <h1>Overdue loans</h1>
   </div>
   {% if loans %}
   <dl class="account-stats">
-    <div><dt>当前列表</dt><dd>{{ loans|length }}</dd></div>
-    <div><dt>最长逾期</dt><dd>{{ loans[0].overdue_days }}<span> 天</span></dd></div>
+    <div><dt>Listed</dt><dd>{{ loans|length }}</dd></div>
+    <div><dt>Longest overdue</dt><dd>{{ loans[0].overdue_days }}<span> days</span></dd></div>
   </dl>
   {% endif %}
 </section>
 <section class="section panel" aria-labelledby="overdue-title">
-  <div class="section-heading"><h2 id="overdue-title">未归还借阅</h2></div>
+  <div class="section-heading">
+    <h2 id="overdue-title">Open loans past due</h2>
+    <span class="section-meta">Sorted by overdue days, up to 100 rows</span>
+  </div>
   {% if loans %}
-  <div class="table-wrap" tabindex="0" role="region" aria-label="逾期借阅">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Overdue loans">
     <table>
-      <thead><tr><th scope="col">读者</th><th scope="col">作品 / 副本</th><th scope="col">借阅日</th><th scope="col">应还日</th><th scope="col">逾期</th></tr></thead>
+      <thead><tr><th scope="col">Reader</th><th scope="col">Title / barcode</th><th scope="col">Borrowed</th><th scope="col">Due</th><th scope="col">Overdue</th></tr></thead>
       <tbody>
         {% for loan in loans %}
         <tr>
           <td>{{ loan.display_name }}{% if loan.email %}<br><span class="muted">{{ loan.email }}</span>{% endif %}</td>
           <td><a class="text-link" href="{{ url_for('work', work_id=loan.work_id) }}">{{ loan.title }}</a><br><span class="muted data-code">{{ loan.barcode }}</span></td>
-          <td class="data-date">{{ loan.loan_date }}</td><td class="data-date">{{ loan.due_date }}</td><td><span class="badge alert">{{ loan.overdue_days }} 天</span></td>
+          <td class="data-date">{{ loan.loan_date }}</td><td class="data-date">{{ loan.due_date }}</td><td><span class="badge alert">{{ loan.overdue_days }} days</span></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  {% else %}<p class="empty">当前没有逾期借阅。</p>{% endif %}
+  {% else %}<p class="empty">No overdue loans.</p>{% endif %}
 </section>
 {% endblock %}

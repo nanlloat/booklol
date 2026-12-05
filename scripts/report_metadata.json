@@ -1,5 +1,36 @@
 {
-  "members": [],
-  "repository_url": "",
+  "members": [
+    {
+      "name": "Li Nan",
+      "student_id": "—",
+      "major": "—",
+      "contribution": "—"
+    },
+    {
+      "name": "Jia Honghao",
+      "student_id": "—",
+      "major": "—",
+      "contribution": "—"
+    },
+    {
+      "name": "Xiong Xinyue",
+      "student_id": "—",
+      "major": "—",
+      "contribution": "—"
+    },
+    {
+      "name": "Bai Yuanning",
+      "student_id": "—",
+      "major": "—",
+      "contribution": "—"
+    },
+    {
+      "name": "Feng Junyan",
+      "student_id": "—",
+      "major": "—",
+      "contribution": "—"
+    }
+  ],
+  "repository_url": "https://github.com/buy-flower/booklol",
   "video_url": ""
 }

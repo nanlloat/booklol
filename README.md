@@ -1,14 +1,14 @@
 # Booklol
 
-Booklol is a database application for a small bookstore that lends and sells physical books. Readers browse an illustrated catalog, borrow, renew and return copies, manage reservations and reviews, and check out multiple sellable copies from a shopping bag. Clerks manage inventory and inspect circulation and sales records. This Track 1 course project uses a server-rendered Flask interface and MySQL/InnoDB for the relational schema, constraints, and transactions.
+A database application for a small bookstore that both lends and sells physical books. Readers search an illustrated catalog, borrow, renew and return copies, join reservation queues, write reviews, and buy several sellable copies in one checkout. Clerks manage inventory and read circulation and sales records. Server-rendered Flask, MySQL 8 and InnoDB.
 
-Booklol 面向兼营借阅与销售的小型书店。演示库使用英文馆藏，包含 60 部作品、10 个分类、76 个版本和 292 本实体副本。压力测试与存储实验使用独立的合成数据。
+The demo seed holds 60 works in 10 categories, 76 editions, 292 barcoded copies, 17 members, 213 loans, 21 reservations, 39 orders and 86 reviews. Titles and author credits are real; inventory, accounts, prices and `DEMO-ISBN-` identifiers are synthetic. Pressure and storage experiments use separate generated datasets.
 
-To share a browser preview with teammates, send [Booklol-Team-Preview.html](output/demo/Booklol-Team-Preview.html) as a file. It opens offline and includes catalog search, book details, reader and clerk examples, and the measured benchmark dashboard. The preview uses a read-only snapshot of the demo seed. The live app below supports checkout, circulation, and inventory updates.
+`output/demo/Booklol-Team-Preview.html` is a self-contained offline snapshot of the catalog, detail pages, reader and clerk views, and the recorded benchmark dashboard. It is read-only; the running app supports checkout, circulation and inventory updates.
 
 ## Run the local demo
 
-Use Python 3.10+, a running MySQL 8 server (8.0.18+ for the query-plan experiment), and the `mysql` command-line client. Run the following PowerShell commands from the repository root. Update `$mysqlCli` if `mysql` is outside `PATH`, and update the connection settings to match your local server.
+Requires Python 3.10+, a MySQL 8 server (8.0.18+ for `EXPLAIN ANALYZE`) and the `mysql` client. Run from the repository root. Adjust `$mysqlCli` if `mysql` is not on `PATH`, and the connection settings to match your server.
 
 ```powershell
 python -m pip install -r app/requirements.txt
@@ -20,7 +20,7 @@ $mysqlOptions = @('--no-defaults', '--protocol=TCP', '--host=127.0.0.1', '--port
 & $mysqlCli @mysqlOptions -e 'source db/db/02_seed.sql' booklol
 ```
 
-Run the schema and seed scripts against a disposable local `booklol` database. `01_schema.sql` recreates the 13 application tables. Rerun these two scripts in order to restore the demo fixtures after recording.
+`01_schema.sql` drops and recreates the 13 tables, so run it and `02_seed.sql` in that order whenever the fixtures need restoring.
 
 ```powershell
 $env:BOOKLOL_DB_HOST = '127.0.0.1'
@@ -31,15 +31,13 @@ $env:BOOKLOL_DB_PASSWORD = Read-Host 'Local MySQL password (Enter if blank)'
 python app/app.py
 ```
 
-Open [the local catalog](http://127.0.0.1:5000/). The application binds to loopback and supports `BOOKLOL_HTTP_PORT` to change its HTTP port. Use the header selector to act as `alice`, `bob`, `carol`, `dave`, or `shop_clerk`. The selector is for the local seeded demonstration. Checkout records a simulated sale.
+Open <http://127.0.0.1:5000/>. The server binds to loopback; set `BOOKLOL_HTTP_PORT` to change the port. The header selector switches between `alice`, `bob`, `carol`, `dave` and `shop_clerk`; it exists for the seeded demo only, and checkout records a simulated sale.
 
-The fresh demo seed includes 17 members, 213 loans (29 open and 18 overdue at seed time), 21 reservations (13 waiting), 39 orders with 35 line items, and 86 reviews. Titles and author credits represent real works. Inventory, activity, store prices and identifiers prefixed with `DEMO-ISBN-` are synthetic. The seed SQL lists bibliographic references for selected works and editions.
+**Reader flow.** As Alice, borrow `CP-0008` in *The Dispossessed*, renew it for 30 days from the account page, then return it. A loan can be renewed twice while it is current and no other reader is waiting. *Clean Code* demonstrates joining and cancelling a queue.
 
-As Alice, borrow `CP-0008` in *The Dispossessed*, renew it for 30 days in the account view, and return it. Readers may renew twice while the loan is current and no other reader is waiting. *Clean Code* shows reservation and cancellation.
+**Checkout.** Add `CP-0011` (*Designing Data-Intensive Applications*) and `CP-0018` (*Clean Code*) to the bag. The bag keeps copy IDs in the session; checkout locks every copy, rechecks `for_sale`, and commits one order with per-copy price snapshots and the stock changes. The receipt reopens from the account page.
 
-For a multi-copy sale, add `CP-0011` from *Designing Data-Intensive Applications* and `CP-0018` from *Clean Code* to the shopping bag. The bag keeps selected copy IDs in the session. Checkout rechecks every copy under a database lock and commits one order with all item prices and stock changes together. The buyer can reopen the receipt from the account page.
-
-As `shop_clerk`, look up a barcode, register a copy against an existing edition, or edit its condition, notes and eligible status. A newly borrowable copy goes to the first waiting reader when a queue exists. The [activity ledger](http://127.0.0.1:5000/staff/activity) filters loans and sales by date, status and keyword. Staff can see totals across matching records, open individual orders and export the current page as CSV.
+**Clerk flow.** Look up a barcode, register a copy against an existing edition, or edit its condition, note and eligible status. A copy that becomes borrowable is offered to the first waiting reader. The [activity ledger](http://127.0.0.1:5000/staff/activity) filters loans and sales by date, status and keyword, shows totals, opens individual orders, and exports the current page as CSV.
 
 ### Verify the database
 
@@ -48,9 +46,9 @@ As `shop_clerk`, look up a barcode, register a copy against an existing edition,
 & $mysqlCli @mysqlOptions -e 'source db/db/07_health_check.sql' booklol
 ```
 
-The constraint suite should return 12 of 12 checks and `ALL PASS`. The health check reports 14 business consistency checks and a status breakdown. Use [04_queries.sql](db/db/04_queries.sql) to run the catalog, inventory, order, and reporting queries in a MySQL client.
+Expect `12 / 12 ALL PASS` and `14 checks, 0 failures`. `04_queries.sql` runs the eight catalog, inventory, order and reporting queries.
 
-With `BOOKLOL_DB_*` configured and a fresh disposable seed, run the application integration checks. They exercise reader and staff HTTP flows, concurrent inventory updates, and reservation transfer. The test writes `output/results/demo_app.json` and changes the demo data. Restore the seed before recording.
+The integration suite exercises reader and staff HTTP flows, concurrent inventory updates and queue handoff. It writes `output/results/demo_app.json` and changes the demo data, so restore the seed afterwards.
 
 ```powershell
 python -B scripts/verify_app.py --confirm-demo-data
@@ -58,52 +56,50 @@ python -B scripts/verify_app.py --confirm-demo-data
 
 ## Reproduce the experiments
 
-Open [Database Experiments](http://127.0.0.1:5000/benchmarks) to switch between the recorded S and M datasets and read-only and mixed workloads. The page shows successful operations per second, p95 latency, and errors by concurrency level, plus clustered and secondary index allocation and the normalized catalog comparison. It reads the saved MySQL results and offers the selected scale’s load CSV and storage TSV for download.
+Switch to `shop_clerk` and open [Database Experiments](http://127.0.0.1:5000/benchmarks). The dashboard and its CSV/TSV downloads are clerk-only; guests and readers receive 403. It reads the recorded results and offers throughput, p95, errors, index allocation and the normalized-versus-flat comparison for each scale.
 
-The runner creates or resets dedicated `booklol_bench_*` schemas and writes results under `output/results`. The standard run covers 1,000 and 10,000 works. To generate 100,000 works, add `L` to `--scales`.
+The runner creates or resets `booklol_bench_*` schemas and writes to `output/results`. The standard run covers 1,000 and 10,000 works; add `L` to `--scales` for 100,000.
 
 ```powershell
 $env:MYSQL_PWD = $env:BOOKLOL_DB_PASSWORD
 python scripts/run_experiments.py --mysql $mysqlCli --host 127.0.0.1 --port 3306 --user root --scales S,M --workers 1,4,8,16,32 --duration 3 --warmup 1 --repeats 3 --output-dir output/results
 ```
 
-Use `--setup-demo` when you also intend to reset and reseed `booklol`. The runner needs database creation privileges and permission to create and use the experiment tables and routines. Use the generated row counts and recorded runtime configuration when comparing runs.
-
-After an S and M run, regenerate the pressure and storage charts with the plotting script.
+Add `--setup-demo` to reset and reseed `booklol` as well. The runner needs privileges to create databases, tables and routines.
 
 ```powershell
 python -m pip install matplotlib
 python scripts/plot_results.py --results output/results
 ```
 
-Each scale directory contains `dataset.tsv`, `index.tsv`, `load.csv`, `load.json`, `storage.tsv`, and the pre- and post-run health checks. The charts are `output/results/pressure.png` and `output/results/storage.png`.
+Each scale directory holds `dataset.tsv`, `index.tsv`, `load.csv`, `load.json`, `storage.tsv` and the pre- and post-run health checks. Charts are written to `output/results/pressure.png` and `output/results/storage.png`.
 
 | Experiment | Method and evidence |
 | --- | --- |
-| Query efficiency | `06_benchmark.sql` runs `EXPLAIN ANALYZE` for the same overdue-loan query with and without access to `idx_loans_overdue`. Compare the access path, actual rows, and timing. |
-| Concurrent pressure | `09_load_test.py` runs read-only and mixed workloads with one pre-established connection per active worker. Compare successful operations per second, p50/p95/p99 latency, and errors across concurrency levels. The mixed workload exercises borrow and return DML in a committed transaction and checks that the test leaves the loan count and test copies consistent. |
-| Storage efficiency | `08_storage_efficiency.sql` measures clustered and secondary index page allocation with exact counts for all 13 application tables. It also compares primary-key-only normalized and flattened representations of equivalent catalog data, using the same InnoDB row format. |
+| Query efficiency | `06_benchmark.sql` runs `EXPLAIN ANALYZE` on one overdue query with and without `idx_loans_overdue`. Compare access path, actual rows and timing. |
+| Concurrent pressure | `09_load_test.py` runs read-only and mixed workloads with one pre-established connection per worker. Compare successes per second, p50/p95/p99 and errors across concurrency levels. The mixed workload commits borrow-and-return DML and checks the loan count and test copies before and after. |
+| Storage efficiency | `08_storage_efficiency.sql` counts rows in all 13 tables and reads InnoDB page allocation. It also compares primary-key-only normalized and flat catalog representations using the same row format. |
 
-InnoDB page allocation is an estimate of clustered and secondary index footprint. The catalog comparison uses the generated fan-out of two editions per work and three copies per edition. The results capture this dataset, server configuration, and workload. [MySQL INFORMATION_SCHEMA reference](https://dev.mysql.com/doc/refman/8.0/en/information-schema-tables-table.html)
+InnoDB page allocation estimates clustered and secondary index footprint. The catalog comparison uses the generated fan-out of two editions per work and three copies per edition. Results reflect this dataset, server configuration and workload. See the [MySQL INFORMATION_SCHEMA reference](https://dev.mysql.com/doc/refman/8.0/en/information-schema-tables-table.html).
 
 ## Project structure
 
 | Path | Contents |
 | --- | --- |
-| [`app/`](app/) | Flask application, Jinja templates, styling, and Python dependencies |
-| [`db/db/`](db/db/) | Schema, demo seed, constraint and health checks, example queries, workload generator, experiment code, and source diagrams |
-| [`scripts/`](scripts/) | Application integration checks, experiment runner, plotting, and PDF generation |
-| [`output/results/`](output/results/) | Raw experiment outputs and measurements |
-| [`output/demo/Booklol-demo.md`](output/demo/Booklol-demo.md) | Recording script and live demo cues |
-| [`output/pdf/Booklol-report.pdf`](output/pdf/Booklol-report.pdf) | Track 1 report and measured results |
+| [`app/`](app/) | Flask application, Jinja templates, styling and dependencies |
+| [`db/db/`](db/db/) | Schema, seed, constraint and health checks, queries, generator, experiment scripts and source diagrams |
+| [`scripts/`](scripts/) | Integration checks, experiment runner, plotting and report build |
+| [`output/results/`](output/results/) | Recorded experiment outputs |
+| [`output/demo/Booklol-demo.md`](output/demo/Booklol-demo.md) | Recording script and demo cues |
+| [`output/pdf/`](output/pdf/) | Report PDF (not tracked; submitted separately) |
 
-The data model distinguishes a **work**, an ISBN-level **edition**, and a barcoded **copy**. Author and category assignments use junction tables. Generated columns and unique indexes enforce one open loan per copy and one waiting reservation per reader and work. Return and staff inventory transactions share the same queue handoff. They hold the work lock and offer an eligible copy to the earliest waiting reader.
+The schema separates a **work**, an ISBN-level **edition** and a barcoded **copy**. Authors and categories attach through junction tables. Generated columns and unique indexes enforce one open loan per copy and one waiting reservation per reader and work. Return and staff intake share one queue handoff: they hold the work lock and offer an eligible copy to the earliest waiting reader.
 
-The homepage [bookshop photograph](app/static/images/bookshop-hero.png) was generated with built-in ImageGen. The prompt requested a photorealistic independent bookshop with walnut shelving, clothbound hardbacks, warm window light, and no people or text overlays.
+The homepage photograph in `app/static/images/bookshop-hero-library.jpg` was supplied by the project owner and is displayed at 55% vertical position so the shelves stay visible behind the featured card.
 
-## Prepare the report for submission
+## Build the report
 
-Fill `scripts/report_metadata.json` with the real group roster, undergraduate majors, contributions, repository URL, and accessible video URL. Each member entry has `name`, `major`, and `contribution` keys. Use the assigned group identifier in the PDF filename.
+Fill `scripts/report_metadata.json` with the roster, undergraduate majors, contributions, repository URL and video URL. Each member entry has `name`, `major` and `contribution`. Use the assigned group identifier in the PDF filename.
 
 ```powershell
 python -m pip install reportlab

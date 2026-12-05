@@ -1,16 +1,16 @@
-# Booklol 数据库
+# Booklol database
 
-数据库使用 MySQL 8.0.16+、InnoDB 和 `utf8mb4_general_ci`。索引对照脚本的 `EXPLAIN ANALYZE` 需要 MySQL 8.0.18+。从[项目 README](../../README.md)可以找到应用启动、实验命令与结果路径。
+MySQL 8.0.16+, InnoDB, `utf8mb4_general_ci`. The `EXPLAIN ANALYZE` comparison needs MySQL 8.0.18+. Application startup, experiment commands and result paths are in the [project README](../../README.md).
 
-| 文件 | 用途 |
+| File | Purpose |
 | --- | --- |
-| `01_schema.sql` | 创建 13 张业务表及约束。会重建目标库中的业务表。 |
-| `02_seed.sql`、`03_constraint_tests.sql`、`04_queries.sql` | 加载 `booklol` 演示数据，验证 12 项约束，执行 8 个业务查询。 |
-| `05_generator.sql` | 重建 `booklol_bench` 或 `booklol_bench_*` 的合成数据。默认 S，可在同一连接先执行 `SET @scale = 'M'` 或 `SET @scale = 'L'`。 |
-| `06_benchmark.sql` | 对同一个逾期借阅查询比较使用索引和忽略索引的实际执行计划。 |
-| `07_health_check.sql` | 检查 14 项业务一致性规则。 |
-| `08_storage_efficiency.sql` | 测量数据及二级索引占用，并对照等价的三层目录与单张扁平表。 |
-| `09_load_test.py` | 在独立实验库中执行真实多连接读压力和混合读写压力。 |
-| `图/` | 原有概念 ER 图、关系模型、模块图、流程图和截图。 |
+| `01_schema.sql` | Creates the 13 application tables and their constraints. Rebuilds the tables in the target schema. |
+| `02_seed.sql`, `03_constraint_tests.sql`, `04_queries.sql` | Loads the `booklol` demo fixtures, runs 12 constraint tests and 8 business queries. |
+| `05_generator.sql` | Rebuilds synthetic data in `booklol_bench` or `booklol_bench_*`. Defaults to S; run `SET @scale = 'M'` or `'L'` on the same connection first. |
+| `06_benchmark.sql` | Compares the actual plan for one overdue query with and without the overdue index. |
+| `07_health_check.sql` | Runs 14 cross-table consistency checks. |
+| `08_storage_efficiency.sql` | Measures table and secondary-index footprint, and compares the normalized catalog with an equivalent flat table. |
+| `09_load_test.py` | Runs multi-connection read and mixed workloads against a dedicated experiment schema. |
+| `图/` | Conceptual ER diagram, relational model, module map, flow diagrams and screenshots. |
 
-作品、版本、实体副本分别存放在 `works`、`editions`、`copies`。副本是借阅和销售的库存单位，版本保存定价与封面 URL。生成列和唯一索引约束同一副本最多一条未结借阅、同一读者对同一作品最多一条等待预约。评价使用作品与会员的复合唯一键。应用事务维护副本状态和订单金额，查询按应还日计算逾期天数。
+`works`, `editions` and `copies` hold the title, the ISBN-level edition and the physical copy. A copy is the unit of lending and sale; an edition carries the list price and cover URL. Generated columns with unique indexes enforce at most one open loan per copy and at most one waiting reservation per reader and work. Reviews use a composite unique key on work and member. Transactions maintain copy status and order totals; overdue days are computed from the due date at query time.

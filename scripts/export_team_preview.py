@@ -100,7 +100,7 @@ def collect_pages():
     for scale in SCALES:
         for workload in WORKLOADS:
             route = "/benchmarks?" + urlencode({"scale": scale, "workload": workload})
-            pages[route] = render(public, route)
+            pages[route] = render(clerk, route)
     order_id = alice_orders[0]["order_id"]
     for route in ("/account", "/cart", f"/account/orders/{order_id}"):
         pages[route] = render(alice, route)
@@ -111,6 +111,13 @@ def collect_pages():
 
 
 def download_cover(url):
+    """Return (url, data URI) for a cover. Local files never touch the network."""
+    if url.startswith("/static/"):
+        path = ROOT / "app" / url.lstrip("/")
+        if path.exists():
+            mime = mimetypes.guess_type(path.name)[0] or "image/jpeg"
+            return url, data_uri(path.read_bytes(), mime)
+        return url, None
     try:
         with urlopen(url, timeout=4) as response:
             mime = response.headers.get_content_type()
@@ -135,7 +142,15 @@ def prepare_page(page, route, routes, covers):
         if form.get("id") == "catalog-filter":
             form["action"] = "#/"
             continue
-        if form.get("method", "get").lower() != "post" or "demo-form" in form.get("class", []):
+        if "demo-form" in form.get("class", []):
+            # Keep the identity selector. The interaction script switches role by
+            # navigating to that role's home page, which the snapshot already holds.
+            for field in form.select("[type=hidden]"):
+                field.decompose()
+            form.attrs.pop("action", None)
+            form.attrs.pop("method", None)
+            continue
+        if form.get("method", "get").lower() != "post":
             form.decompose()
             continue
         for field in form.select("[type=hidden]"):
@@ -149,11 +164,11 @@ def prepare_page(page, route, routes, covers):
     for nav in page.select(".site-header .primary-nav"):
         nav.clear()
         for path, label, current in (
-            ("/", "馆藏书目", route == "/" or route.startswith("/works/")),
-            ("/account", "读者书房", route.startswith("/account")),
-            ("/cart", "购物袋示例", route == "/cart"),
-            ("/staff", "店员工作台", route.startswith("/staff")),
-            ("/benchmarks", "数据库实验", route.startswith("/benchmarks")),
+            ("/", "Catalog", route == "/" or route.startswith("/works/")),
+            ("/account", "My account", route.startswith("/account")),
+            ("/cart", "Bag example", route == "/cart"),
+            ("/staff", "Staff workspace", route.startswith("/staff")),
+            ("/benchmarks", "Database experiments", route.startswith("/benchmarks")),
         ):
             link = page.new_tag("a", href=path)
             if current:
@@ -195,11 +210,8 @@ def prepare_page(page, route, routes, covers):
 
     main = page.select_one("main")
     notice = page.new_tag("p", attrs={"class": "team-preview-notice"})
-    notice.string = "队友体验版 · 可搜索与浏览，借阅、购书和库存操作显示为只读示例。"
+    notice.string = "Team preview · Search and browsing work; borrowing, buying and inventory actions are read-only examples."
     main.insert(0, notice)
-    for paragraph in main.select("p.help"):
-        if "切换读者身份" in paragraph.get_text():
-            paragraph.decompose()
     return page.title.get_text(strip=True), page.body.decode_contents()
 
 
@@ -211,20 +223,28 @@ def main():
 
     pages = collect_pages()
     covers = {}
+    # Local covers (app/static/covers) are always embedded; they cost no network.
+    local = {image["src"] for page in pages.values() for image in page.select("img[data-cover][src]")
+             if image["src"].startswith("/static/")}
+    if local:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            covers.update(dict(pool.map(download_cover, sorted(local))))
     if args.fetch_covers:
         urls = {image["src"] for page in pages.values() for image in page.select("img[data-cover][src]")
                 if urlsplit(image["src"]).hostname == "covers.openlibrary.org"}
         with ThreadPoolExecutor(max_workers=8) as pool:
-            covers = dict(pool.map(download_cover, sorted(urls)))
+            covers.update(dict(pool.map(download_cover, sorted(urls))))
     fragments = {route: prepare_page(page, route, pages, covers) for route, page in pages.items()}
     templates = "\n".join(
         f'<template data-preview-route="{escape(route)}" data-preview-title="{escape(title)}">{body}</template>'
         for route, (title, body) in fragments.items()
     )
 
-    hero = STATIC / "images" / "bookshop-hero.png"
+    # Keep the hero image name in sync with app/static/style.css, or the export embeds the wrong photo.
+    hero_name = "bookshop-hero-library.jpg"
+    hero = STATIC / "images" / hero_name
     css = (STATIC / "style.css").read_text(encoding="utf-8").replace(
-        "images/bookshop-hero.png", data_uri(hero.read_bytes(), mimetypes.guess_type(hero.name)[0]),
+        f"images/{hero_name}", data_uri(hero.read_bytes(), mimetypes.guess_type(hero.name)[0]),
     )
     css += "\n" + (STATIC / "benchmarks.css").read_text(encoding="utf-8")
     css += "\n.team-preview-notice { margin: 0 0 1rem; color: var(--muted); font-size: .85rem; }"

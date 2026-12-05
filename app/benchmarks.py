@@ -7,19 +7,29 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import median
 
-from flask import Blueprint, abort, render_template, request, send_file
+from flask import Blueprint, abort, g, render_template, request, send_file
 
 
 benchmarks = Blueprint("benchmarks", __name__, url_prefix="/benchmarks")
 
 RESULTS = Path(__file__).resolve().parents[1] / "output" / "results"
-SCALES = {"s": "1,000 部作品", "m": "10,000 部作品"}
-WORKLOADS = {"read": "只读", "mixed": "读写混合"}
+# Only scales with recorded results are offered; run scripts/run_experiments.py to add one.
+SCALE_LABELS = {"s": "1,000 works", "m": "10,000 works", "l": "100,000 works"}
+SCALES = {key: label for key, label in SCALE_LABELS.items() if (RESULTS / key / "load.json").exists()}
+WORKLOADS = {"read": "Read only", "mixed": "Mixed"}
 DOWNLOADS = {
     "load": ("load.csv", "text/csv"),
     "storage": ("storage.tsv", "text/tab-separated-values"),
 }
 MIB = 1024**2
+
+
+@benchmarks.before_request
+def require_clerk():
+    if g.viewer is None or g.viewer["role"] != "clerk":
+        return render_template(
+            "error.html", heading="Clerk access only", message="Database experiments are available to clerks. Switch to the clerk identity to continue."
+        ), 403
 
 
 def percent(part, total):
@@ -59,8 +69,8 @@ def read_storage(scale):
         flat = int(catalog["flat_bytes"])
         normalized = int(catalog["normalized_bytes"])
         for label, size, per_copy in (
-            ("每个副本一行的宽表", flat, "flat_bytes_per_copy"),
-            ("作品、版本、副本三层", normalized, "normalized_bytes_per_copy"),
+            ("Flat table, one row per copy", flat, "flat_bytes_per_copy"),
+            ("Normalized work / edition / copy", normalized, "normalized_bytes_per_copy"),
         ):
             versions.append({
                 "label": label,

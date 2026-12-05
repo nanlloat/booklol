@@ -1,56 +1,57 @@
 {% extends 'base.html' %}
 {% from 'book_cover.html' import jacket %}
-{% block title %}购物袋 · Booklol{% endblock %}
+{% block title %}Bag · Booklol{% endblock %}
 {% block content %}
-<section class="page-hero">
+<section class="page-hero cart-hero">
   <div>
-    <a class="text-link" href="{{ url_for('catalog', availability='sellable') }}">← 浏览可购书目</a>
-    <h1>购物袋</h1>
-    <p>{{ items|length }} 册书 · {{ available|length }} 册可结账</p>
+    <a class="text-link" href="{{ url_for('catalog', availability='sellable') }}">← Browse books for sale</a>
+    <h1>Shopping bag</h1>
+    <p class="cart-counts"><span>{{ items|length }} book{{ '' if items|length == 1 else 's' }}</span> <span>{{ available|length }} ready to check out</span></p>
   </div>
 </section>
 {% if items %}
-<div class="commerce-layout">
-  <ul class="commerce-items" aria-label="购物袋中的副本">
+<div class="commerce-layout cart-layout">
+  <ul class="commerce-items" aria-label="Books in the bag">
     {% for item in items %}
     <li class="commerce-item panel">
       <div class="commerce-cover">{{ jacket(item) }}</div>
       <div class="commerce-body">
         <h2>{% if item.status != 'missing' %}<a href="{{ url_for('work', work_id=item.work_id) }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</h2>
-        {% if item.barcode %}<p class="data-code muted">{{ item.barcode }} · {{ '精装' if item.format == 'hardcover' else '平装' }}</p>{% endif %}
-        {% if item.status == 'for_sale' %}<span class="badge good">可售</span>{% else %}<span class="badge alert">已不可售</span>{% endif %}
+        {% if item.barcode %}<p class="data-code muted">{{ item.barcode }} · {{ 'Hardcover' if item.format == 'hardcover' else 'Paperback' }}</p>{% endif %}
+        {% if item.status == 'for_sale' %}<span class="badge sale">For sale</span>{% else %}<span class="badge alert">No longer for sale</span>{% endif %}
       </div>
       <div class="commerce-actions">
         {% if item.list_price is defined %}<strong class="data-price">¥{{ '%.2f'|format(item.list_price) }}</strong>{% endif %}
         <form method="post" action="{{ url_for('remove_from_cart', copy_id=item.copy_id) }}">
           <input type="hidden" name="csrf" value="{{ session.csrf }}">
-          <button class="button secondary" type="submit" aria-label="移除 {{ item.title }} {{ item.barcode|default('') }}">移除</button>
+          <button class="button secondary" type="submit" aria-label="Remove {{ item.title }} {{ item.barcode|default('') }}">Remove</button>
         </form>
       </div>
     </li>
     {% endfor %}
   </ul>
   <aside class="commerce-summary panel" aria-labelledby="cart-summary">
-    <h2 id="cart-summary">订单预览</h2>
+    <h2 id="cart-summary">Order summary</h2>
     <dl class="receipt-lines">
-      <div><dt>可售副本</dt><dd>{{ available|length }} 册</dd></div>
-      <div class="receipt-total"><dt>合计</dt><dd class="data-price">¥{{ '%.2f'|format(total) }}</dd></div>
+      <div><dt>Copies for sale</dt><dd>{{ available|length }}</dd></div>
+      <div class="receipt-total"><dt>Total</dt><dd class="data-price">¥{{ '%.2f'|format(total) }}</dd></div>
     </dl>
     {% if available|length == items|length %}
-    <form method="post" action="{{ url_for('checkout_cart') }}">
+    <form method="post"
+      action="{{ url_for('checkout_cart') }}"
+      onsubmit="return window.confirm('Buy these {{ items|length }} book{{ '' if items|length == 1 else 's' }} for ¥{{ '%.2f'|format(total) }}? This is a simulated checkout.');">
       <input type="hidden" name="csrf" value="{{ session.csrf }}">
-      <button class="button primary" type="submit">模拟结账</button>
+      <button class="button primary" type="submit">Check out</button>
     </form>
     {% else %}
-    <p class="muted">移除不可售的副本后即可结账。</p>
+    <p class="muted">Remove the unavailable books to check out.</p>
     {% endif %}
   </aside>
 </div>
 {% else %}
-<section class="panel section">
-  <h2>购物袋是空的</h2>
-  <p class="muted">在作品详情页选择可售副本，即可加入购物袋。</p>
-  <a class="button primary" href="{{ url_for('catalog', availability='sellable') }}">挑选书籍</a>
+<section class="panel section cart-empty">
+  <h2>Your bag is empty</h2>
+  <a class="button primary" href="{{ url_for('catalog', availability='sellable') }}">Browse books</a>
 </section>
 {% endif %}
 {% endblock %}

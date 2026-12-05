@@ -1,61 +1,60 @@
 {% extends 'base.html' %}
-{% block title %}店员工作台 · Booklol{% endblock %}
+{% block title %}Staff dashboard · Booklol{% endblock %}
 {% block content %}
 <section class="page-hero intro">
   <div>
-    <h1>店员工作台</h1>
-    <p>查看库存、流通记录与逾期待办。</p>
+    <h1>Staff dashboard</h1>
   </div>
   <div class="toolbar">
-    <a class="button secondary" href="{{ url_for('staff.activity') }}">借阅与销售</a>
-    <a class="button secondary" href="{{ url_for('staff.inventory') }}">查找库存</a>
-    <a class="button" href="{{ url_for('staff.add_copy') }}">新增副本</a>
+    <a class="button secondary" href="{{ url_for('staff.activity') }}">Loans and sales</a>
+    <a class="button secondary" href="{{ url_for('staff.inventory') }}">Find inventory</a>
+    <a class="button" href="{{ url_for('staff.add_copy') }}">Add copy</a>
   </div>
 </section>
 <div class="metric-grid">
   <div class="metric">
-    <span class="metric-label">全部副本</span>
+    <span class="metric-label">Total copies</span>
     <strong class="metric-value">{{ metrics.copies }}</strong>
-    <a class="text-link" href="{{ url_for('staff.inventory') }}">查看库存</a>
+    <a class="text-link" href="{{ url_for('staff.inventory') }}">View inventory</a>
   </div>
   <div class="metric">
-    <span class="metric-label">可借</span>
+    <span class="metric-label">Available</span>
     <strong class="metric-value">{{ metrics.available }}</strong>
-    <a class="text-link" href="{{ url_for('staff.inventory', status='available') }}">筛选副本</a>
+    <a class="text-link" href="{{ url_for('staff.inventory', status='available') }}">View books</a>
   </div>
   <div class="metric">
-    <span class="metric-label">可售</span>
+    <span class="metric-label">For sale</span>
     <strong class="metric-value">{{ metrics.for_sale }}</strong>
-    <a class="text-link" href="{{ url_for('staff.inventory', status='for_sale') }}">筛选副本</a>
+    <a class="text-link" href="{{ url_for('staff.inventory', status='for_sale') }}">View books</a>
   </div>
   <div class="metric">
-    <span class="metric-label">已借出</span>
+    <span class="metric-label">On loan</span>
     <strong class="metric-value">{{ metrics.on_loan }}</strong>
-    <a class="text-link" href="{{ url_for('staff.inventory', status='on_loan') }}">筛选副本</a>
+    <a class="text-link" href="{{ url_for('staff.inventory', status='on_loan') }}">View books</a>
   </div>
   <div class="metric">
-    <span class="metric-label">已售出</span>
+    <span class="metric-label">Sold</span>
     <strong class="metric-value">{{ metrics.sold }}</strong>
-    <a class="text-link" href="{{ url_for('staff.inventory', status='sold') }}">筛选副本</a>
+    <a class="text-link" href="{{ url_for('staff.inventory', status='sold') }}">View books</a>
   </div>
   <div class="metric">
-    <span class="metric-label">遗失</span>
+    <span class="metric-label">Lost</span>
     <strong class="metric-value">{{ metrics.lost }}</strong>
-    <a class="text-link" href="{{ url_for('staff.inventory', status='lost') }}">筛选副本</a>
+    <a class="text-link" href="{{ url_for('staff.inventory', status='lost') }}">View books</a>
   </div>
   <div class="metric">
-    <span class="metric-label">逾期未归还</span>
+    <span class="metric-label">Overdue</span>
     <strong class="metric-value">{{ metrics.overdue }}</strong>
-    <a class="text-link" href="{{ url_for('overdue') }}">查看逾期名单</a>
+    <a class="text-link" href="{{ url_for('overdue') }}">View overdue list</a>
   </div>
   <div class="metric">
-    <span class="metric-label">等待中的预约</span>
+    <span class="metric-label">Waiting reservations</span>
     <strong class="metric-value">{{ metrics.waiting }}</strong>
   </div>
   <div class="metric">
-    <span class="metric-label">今日演示成交额</span>
+    <span class="metric-label">Today's demo sales</span>
     <strong class="metric-value">¥{{ '%.2f'|format(metrics.today_sales) }}</strong>
-    <a class="text-link" href="{{ url_for('staff.activity', section='sales', range='today', status='paid') }}">查看今日销售</a>
+    <a class="text-link" href="{{ url_for('staff.activity', section='sales', range='today', status='paid') }}">View today's sales</a>
   </div>
 </div>
 {% endblock %}

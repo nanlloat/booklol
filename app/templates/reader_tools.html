@@ -1,11 +1,11 @@
 {% macro renew_action(loan) %}
   {% if loan.overdue_days or loan.renew_count >= 2 %}
-    <span class="muted">已续借 {{ loan.renew_count }}/2 次</span>
+    <span class="muted">Renewed {{ loan.renew_count }}/2 times</span>
   {% else %}
     <form method="post" action="{{ url_for('renew_loan', work_id=loan.work_id, copy_id=loan.copy_id) }}">
       <input type="hidden" name="csrf" value="{{ session.csrf }}">
       <input type="hidden" name="loan_id" value="{{ loan.loan_id }}">
-      <button type="submit" class="button button-outline">续借 30 天</button>
+      <button type="submit" class="button button-outline">Renew for 30 days</button>
     </form>
   {% endif %}
 {% endmacro %}
@@ -14,7 +14,7 @@
   {% if reservations %}
     <div class="table-wrap">
       <table>
-        <thead><tr><th scope="col">书名</th><th scope="col">预约时间</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+        <thead><tr><th scope="col">Title</th><th scope="col">Reserved</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
         <tbody>
           {% for item in reservations %}
             <tr>
@@ -22,18 +22,18 @@
               <td>{{ item.reserved_at.strftime('%Y-%m-%d %H:%M') }}</td>
               <td>
                 {% if item.status == 'waiting' %}
-                  <span class="badge">等待中 · 第 {{ item.position }} 位</span>
+                  <span class="badge">Waiting · position {{ item.position }}</span>
                 {% elif item.status == 'converted' %}
-                  <span class="badge">已转借</span>
+                  <span class="badge">Converted to loan</span>
                 {% else %}
-                  <span class="badge">已取消</span>
+                  <span class="badge">Cancelled</span>
                 {% endif %}
               </td>
               <td>
                 {% if item.status == 'waiting' %}
                   <form method="post" action="{{ url_for('cancel_reservation', work_id=item.work_id, reservation_id=item.reservation_id) }}">
                     <input type="hidden" name="csrf" value="{{ session.csrf }}">
-                    <button type="submit" class="button button-outline">取消预约</button>
+                    <button type="submit" class="button button-outline">Cancel reservation</button>
                   </form>
                 {% endif %}
               </td>
@@ -43,7 +43,7 @@
       </table>
     </div>
   {% else %}
-    <p class="muted">您的预约记录会显示在这里。</p>
+    <p class="muted">Your reservations will appear here.</p>
   {% endif %}
 {% endmacro %}
 
@@ -54,23 +54,23 @@
         <article class="review">
           <div class="inline-actions">
             <strong><a href="{{ url_for('work', work_id=review.work_id, _anchor='reviews') }}">{{ review.title }}</a></strong>
-            <span class="badge">{{ review.rating }} / 5 星</span>
+            <span class="badge">{{ review.rating }} / 5 stars</span>
           </div>
           {% if review.comment %}<p>{{ review.comment }}</p>{% endif %}
-          <a href="{{ url_for('work', work_id=review.work_id, _anchor='review-form') }}">编辑书评</a>
+          <a href="{{ url_for('work', work_id=review.work_id, _anchor='review-form') }}">Edit review</a>
         </article>
       {% endfor %}
     </div>
   {% else %}
-    <p class="muted">可以在书目详情页写下第一条书评。</p>
+    <p class="muted">You can write the first review on the work page.</p>
   {% endif %}
 {% endmacro %}
 
 {% macro book_reviews(book, reviews, viewer_review) %}
   <section class="panel section" id="reviews" aria-labelledby="book-reviews-heading">
     <div class="section-heading">
-      <h2 id="book-reviews-heading">读者书评</h2>
-      {% if book.review_count %}<span class="badge">{{ book.rating }} / 5 · {{ book.review_count }} 条评价</span>{% endif %}
+      <h2 id="book-reviews-heading">Reader reviews</h2>
+      {% if book.review_count %}<span class="badge">{{ book.rating }} / 5 · {{ book.review_count }} reviews</span>{% endif %}
     </div>
     {% if reviews %}
       <div class="review-list">
@@ -78,7 +78,7 @@
           <article class="review">
             <div class="inline-actions">
               <strong>{{ review.display_name }}</strong>
-              <span class="badge">{{ review.rating }} / 5 星</span>
+              <span class="badge">{{ review.rating }} / 5 stars</span>
               <time class="muted" datetime="{{ review.created_at.date() }}">{{ review.created_at.date() }}</time>
             </div>
             {% if review.comment %}<p>{{ review.comment }}</p>{% endif %}
@@ -86,25 +86,25 @@
         {% endfor %}
       </div>
     {% else %}
-      <p class="muted">这本书还没有读者评价。</p>
+      <p class="muted">This work has no reader reviews yet.</p>
     {% endif %}
     {% if g.viewer and g.viewer.role == 'reader' %}
       <form method="post" class="form-grid" id="review-form" action="{{ url_for('save_review', work_id=book.work_id) }}">
         <input type="hidden" name="csrf" value="{{ session.csrf }}">
         <label class="field" for="review-rating">
-          <span>评分</span>
+          <span>Rating</span>
           <select name="rating" id="review-rating" required>
-            <option value="">选择星级</option>
+            <option value="">Select a rating</option>
             {% for rating in range(5, 0, -1) %}
-              <option value="{{ rating }}" {% if viewer_review and viewer_review.rating == rating %}selected{% endif %}>{{ rating }} 星</option>
+              <option value="{{ rating }}" {% if viewer_review and viewer_review.rating == rating %}selected{% endif %}>{{ rating }} / 5</option>
             {% endfor %}
           </select>
         </label>
         <label class="field" for="review-comment">
-          <span>书评（可选，最多 300 字）</span>
+          <span>Review (optional, up to 300 characters)</span>
           <textarea name="comment" id="review-comment" rows="3" maxlength="300">{{ viewer_review.comment or '' if viewer_review else '' }}</textarea>
         </label>
-        <div><button type="submit" class="button button-primary">{{ '更新书评' if viewer_review else '发布书评' }}</button></div>
+        <div><button type="submit" class="button button-primary">{{ 'Update review' if viewer_review else 'Post review' }}</button></div>
       </form>
     {% endif %}
   </section>

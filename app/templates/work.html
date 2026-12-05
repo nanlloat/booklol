@@ -3,13 +3,13 @@
 {% import 'reader_tools.html' as reader with context %}
 {% block title %}{{ book.title }} · Booklol{% endblock %}
 {% block content %}
-{% set status_names = {'available': '可借', 'for_sale': '可售', 'on_loan': '已借出', 'sold': '已售出', 'lost': '遗失'} %}
-{% set conditions = {'new': '全新', 'good': '良好', 'fair': '一般'} %}
+{% set status_names = {'available': 'Available', 'for_sale': 'For sale', 'on_loan': 'On loan', 'sold': 'Sold', 'lost': 'Lost'} %}
+{% set conditions = {'new': 'New', 'good': 'Good', 'fair': 'Fair'} %}
 {% set available = copies|selectattr('status', 'equalto', 'available')|list %}
 {% set sellable = copies|selectattr('status', 'equalto', 'for_sale')|list %}
 {% set position = queue|selectattr('member_id', 'equalto', g.viewer.member_id)|first if g.viewer else none %}
 {% set cover_url = book.cover_url|default(none) or copies|selectattr('cover_url')|map(attribute='cover_url')|first %}
-<a class="back" href="{{ url_for('catalog') }}">← 返回馆藏书目</a>
+<a class="back" href="{{ url_for('catalog') }}">← Back to collection</a>
 <section class="detail-hero" aria-labelledby="work-title">
   <div class="detail-cover cover-stage cover-{{ book.work_id % 6 }}">
     {{ jacket({'work_id': book.work_id, 'title': book.title, 'authors': book.authors, 'cover_url': cover_url}, true) }}
@@ -17,35 +17,35 @@
   <div class="detail-copy">
     {% if book.categories %}<p class="section-kicker">{{ book.categories }}</p>{% endif %}
     <h1 id="work-title">{{ book.title }}</h1>
-    <p class="detail-byline">{{ book.authors or '作者待录入' }}{% if book.first_publish_year %} · {{ book.first_publish_year }} 年首次出版{% endif %}</p>
+    <p class="detail-byline">{{ book.authors or 'Author not recorded' }}{% if book.first_publish_year %} · first published {{ book.first_publish_year }}{% endif %}</p>
     {% if book.description %}<p class="description">{{ book.description }}</p>{% endif %}
     {% if book.review_count %}
-    <p class="detail-rating"><span aria-hidden="true">★</span> {{ '%.1f'|format(book.rating) }} / 5 <a href="#reviews">{{ book.review_count }} 条评价</a></p>
+    <p class="detail-rating"><span aria-hidden="true">★</span> {{ '%.1f'|format(book.rating) }} / 5 <a href="#reviews">{{ book.review_count }} reviews</a></p>
     {% endif %}
     <div class="badges detail-stock">
-      {% if available %}<span class="badge good">{{ available|length }} 本可借</span>{% endif %}
-      {% if sellable %}<span class="badge sale">{{ sellable|length }} 本可售</span>{% endif %}
-      {% if not available and not sellable %}<span class="badge">暂无在架副本</span>{% endif %}
+      {% if available %}<span class="badge good">{{ available|length }} available</span>{% endif %}
+      {% if sellable %}<span class="badge sale">{{ sellable|length }} for sale</span>{% endif %}
+      {% if not available and not sellable %}<span class="badge">No copies on shelf</span>{% endif %}
     </div>
-    {% if available or sellable %}<a class="button" href="#copies">查看实体副本</a>
-    {% else %}<a class="button" href="#queue">查看预约</a>{% endif %}
+    {% if available or sellable %}<a class="button" href="#copies">View copy details</a>
+    {% else %}<a class="button" href="#queue">View reservations</a>{% endif %}
   </div>
 </section>
 
 <section class="section panel" id="copies" aria-labelledby="copies-title">
   <div class="section-heading">
-    <h2 id="copies-title">版本与实体副本</h2>
-    <span class="section-meta">{{ copies|length }} 条记录</span>
+    <h2 id="copies-title">Editions and inventory</h2>
+    <span class="section-meta">{{ copies|length }} records</span>
   </div>
   {% if copies %}
-  <div class="table-wrap" tabindex="0" role="region" aria-label="版本与实体副本">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Editions and inventory">
     <table>
-      <thead><tr><th scope="col">副本条码</th><th scope="col">版本</th><th scope="col">品相</th><th scope="col">状态</th><th scope="col">定价</th><th scope="col">操作</th></tr></thead>
+      <thead><tr><th scope="col">Barcode</th><th scope="col">Edition</th><th scope="col">Condition</th><th scope="col">Status</th><th scope="col">List price</th><th scope="col">Action</th></tr></thead>
       <tbody>
         {% for copy in copies %}
         <tr>
           <td class="data-code">{{ copy.barcode }}</td>
-          <td>{{ copy.publisher or '出版社待录入' }}<br><span class="muted">ISBN {{ copy.isbn }}</span></td>
+          <td>{{ copy.publisher or 'Publisher not recorded' }}<br><span class="muted">ISBN {{ copy.isbn }}</span></td>
           <td>{{ conditions[copy.copy_condition] }}</td>
           <td><span class="badge {{ 'good' if copy.status == 'available' else 'sale' if copy.status == 'for_sale' else '' }}">{{ status_names[copy.status] }}</span></td>
           <td class="data-price">¥{{ '%.2f'|format(copy.list_price) }}</td>
@@ -53,42 +53,48 @@
             {% if g.viewer and g.viewer.role == 'reader' and copy.status == 'available' %}
               <form method="post" action="{{ url_for('borrow', work_id=book.work_id, copy_id=copy.copy_id) }}">
                 <input type="hidden" name="csrf" value="{{ session.csrf }}">
-                <button class="button" type="submit">借阅</button>
+                <button class="button" type="submit">Borrow</button>
               </form>
             {% elif g.viewer and g.viewer.role == 'reader' and copy.status == 'for_sale' %}
               <div class="inline-actions copy-actions">
                 <form method="post" action="{{ url_for('add_to_cart', work_id=book.work_id, copy_id=copy.copy_id) }}">
                   <input type="hidden" name="csrf" value="{{ session.csrf }}">
-                  <button class="button" type="submit">加入购物袋</button>
+                  <button class="button" type="submit">Add to bag</button>
                 </form>
-                <form method="post" action="{{ url_for('checkout', work_id=book.work_id, copy_id=copy.copy_id) }}">
+                <form method="post" action="{{ url_for('checkout', work_id=book.work_id, copy_id=copy.copy_id) }}"
+                  onsubmit="return window.confirm('Buy this book for ¥{{ '%.2f'|format(copy.list_price) }} in total? This is a simulated checkout.');">
                   <input type="hidden" name="csrf" value="{{ session.csrf }}">
-                  <button class="button secondary" type="submit">演示结账</button>
+                  <button class="button secondary" type="submit">Check out</button>
                 </form>
               </div>
-            {% else %}<span class="muted">—</span>{% endif %}
+            {% elif not g.viewer and copy.status == 'available' %}
+  <a class="text-link" href="#demo-user">Switch to a reader to borrow</a>
+{% elif not g.viewer and copy.status == 'for_sale' %}
+  <a class="text-link" href="#demo-user">Switch to a reader to buy</a>
+{% else %}
+  <span class="muted">—</span>
+{% endif %}
           </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  {% if not g.viewer %}<p class="help">在页首切换读者身份，即可借阅、加入购物袋或演示结账。</p>{% endif %}
-  {% else %}<p class="empty">目前没有实体副本记录。</p>{% endif %}
+  {% else %}<p class="empty">No copies recorded yet.</p>{% endif %}
 </section>
 
 <section class="section panel queue-panel" id="queue" aria-labelledby="queue-title">
   <div>
-    <h2 id="queue-title">预约队列</h2>
-    <p>{{ queue|length }} 人等待{% if position %} · 你排在第 {{ position.position }} 位{% endif %}</p>
+    <h2 id="queue-title">Reservation queue</h2>
+    <p>{{ queue|length }} waiting{% if position %} · you are number {{ position.position }} in the queue{% endif %}</p>
   </div>
   {% if g.viewer and g.viewer.role == 'reader' and not available and not position %}
   <form method="post" action="{{ url_for('reserve', work_id=book.work_id) }}">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
-    <button class="button" type="submit">加入预约</button>
+    <button class="button" type="submit">Join the queue</button>
   </form>
   {% elif position %}
-  <a class="button secondary" href="{{ url_for('account') }}#reservations">管理我的预约</a>
+  <a class="button secondary" href="{{ url_for('account') }}#reservations">Manage my reservations</a>
   {% endif %}
 </section>
 {{ reader.book_reviews(book, reviews|default([]), viewer_review|default(none)) }}

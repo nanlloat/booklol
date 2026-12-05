@@ -103,15 +103,15 @@
     if (pages < 2) return;
     const nav = document.createElement("nav");
     nav.className = "pagination";
-    nav.setAttribute("aria-label", "页码");
+    nav.setAttribute("aria-label", "Pagination");
     const pageLink = (target, label) => {
       const link = textNode("a", label, "button secondary");
       link.setAttribute("href", catalogLink(query, target, "#shelf-title"));
       return link;
     };
-    if (page > 1) nav.append(pageLink(page - 1, "← 上一页"));
-    nav.append(textNode("span", `第 ${page} 页 / 共 ${pages} 页`));
-    if (page < pages) nav.append(pageLink(page + 1, "下一页 →"));
+    if (page > 1) nav.append(pageLink(page - 1, "← Previous"));
+    nav.append(textNode("span", `Page ${page} of ${pages}`));
+    if (page < pages) nav.append(pageLink(page + 1, "Next →"));
     grid.after(nav);
   }
 
@@ -137,8 +137,8 @@
     root.querySelector(".catalog-shelf .shelf-empty")?.remove();
     if (!hits.length) {
       const empty = textNode("div", "", "empty shelf-empty");
-      empty.append(textNode("h3", "这一页没有符合条件的作品"));
-      const reset = textNode("a", "查看全部馆藏", "button secondary");
+      empty.append(textNode("h3", "No books match these filters"));
+      const reset = textNode("a", "View all books", "button secondary");
       reset.setAttribute("href", "/");
       empty.append(reset);
       grid.after(empty);
@@ -164,11 +164,11 @@
     const heading = root.querySelector("#shelf-title");
     const count = root.querySelector(".shelf-heading p");
     const filtered = Boolean(queryString(query));
-    if (heading) heading.textContent = filtered ? "检索结果" : "浏览书架";
+    if (heading) heading.textContent = filtered ? "Search results" : "Browse the shelves";
     if (count) {
       count.id = "preview-result-count";
       count.setAttribute("aria-live", "polite");
-      count.textContent = `${numberFormat.format(hits.length)} 部作品`;
+      count.textContent = `${numberFormat.format(hits.length)} works`;
       heading?.setAttribute("aria-describedby", count.id);
     }
     if (filtered || page > 1) {
@@ -176,12 +176,12 @@
       hero?.classList.remove("featured-hero");
       hero?.classList.add("compact-hero");
       const title = root.querySelector("#catalog-title");
-      if (title) title.textContent = "检索馆藏";
+      if (title) title.textContent = "Search the catalog";
       for (const node of root.querySelectorAll(".hero-media, .hero-stats, .hero-content > p")) node.hidden = true;
     }
     const filters = root.querySelector(".shelf-filters");
     if (filtered && filters && !filters.querySelector(".reset")) {
-      const reset = textNode("a", "清除", "reset");
+      const reset = textNode("a", "Clear", "reset");
       reset.setAttribute("href", "/");
       filters.append(reset);
     }
@@ -244,10 +244,10 @@
       root.replaceChildren(template.content.cloneNode(true));
       if (normalizedPath(url) === "/") renderCatalog(url);
       prepareCovers();
-      document.title = template.dataset.previewTitle || "Booklol · 团队预览";
+      document.title = template.dataset.previewTitle || "Booklol · Team preview";
       renderedPage = page;
     }
-    if (unavailable) status("这个页面未包含在团队预览中。");
+    if (unavailable) status("This page is not included in the team preview.");
     scrollToTarget(url, changed, !initial);
   }
 
@@ -276,7 +276,7 @@
     if (url.origin !== previewOrigin) return;
     event.preventDefault();
     if (!selectedTemplate(url)) {
-      status("这个页面未包含在团队预览中。");
+      status("This page is not included in the team preview.");
       return;
     }
     status("");
@@ -286,8 +286,15 @@
   root.addEventListener("submit", (event) => {
     event.preventDefault();
     const form = event.target;
+    // Identity selector: the snapshot already holds each role's pages, so switching
+    // means navigating to that role's home rather than re-rendering the current one.
+    if (form.classList.contains("demo-form")) {
+      const username = new FormData(form).get("username");
+      navigate(routeURL(username === "shop_clerk" ? "/staff" : username ? "/account" : "/"));
+      return;
+    }
     if (form.id !== "catalog-filter" || form.method.toLowerCase() !== "get") {
-      status("团队预览为只读，无法提交此操作。");
+      status("The team preview is read-only; this action is disabled.");
       return;
     }
     const query = new URLSearchParams();

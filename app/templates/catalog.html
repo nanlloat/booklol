@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from 'book_cover.html' import jacket %}
-{% block title %}馆藏书目 · Booklol{% endblock %}
+{% block title %}Collection · Booklol{% endblock %}
 {% block main_class %}catalog-page{% endblock %}
 {% block content %}
 {% set availability = availability|default('') %}
@@ -11,23 +11,22 @@
 <section class="catalog-hero {{ 'featured-hero' if show_spotlight else 'compact-hero' }}" aria-labelledby="catalog-title">
   <div class="hero-content">
     {% if filtered or page > 1 %}
-    <h1 id="catalog-title">检索馆藏</h1>
+    <h1 id="catalog-title">Search the collection</h1>
     {% else %}
-    <h1 id="catalog-title">选一本好书，<br>借阅或带回家。</h1>
-    <p>浏览馆藏，查找可借阅与可购买的实体书。</p>
+    <h1 id="catalog-title">Choose a good book,<br>borrow it or take it home.</h1>
     {% endif %}
     <form class="hero-search" id="catalog-filter" method="get" action="{{ url_for('catalog') }}">
-      <label class="sr-only" for="q">搜索关键词</label>
+      <label class="sr-only" for="q">Search terms</label>
       <span class="search-icon" aria-hidden="true"></span>
-      <input id="q" name="q" type="search" value="{{ term }}" placeholder="搜索书名、作者或简介" maxlength="100">
+      <input id="q" name="q" type="search" value="{{ term }}" placeholder="Search by title, author or description" maxlength="100">
       {% if selected_category is not none %}<input type="hidden" name="category" value="{{ selected_category }}">{% endif %}
-      <button class="button hero-submit" type="submit">搜索</button>
+      <button class="button hero-submit" type="submit">Search</button>
     </form>
     {% if not filtered and page == 1 and total_books is defined and total_books is not none and inventory %}
-    <dl class="hero-stats" aria-label="馆藏概览">
-      <div><dt>馆藏作品</dt><dd>{{ '{:,}'.format(total_books) }}</dd></div>
-      <div><dt>可借副本</dt><dd>{{ '{:,}'.format(inventory.borrowable) }}</dd></div>
-      <div><dt>可售副本</dt><dd>{{ '{:,}'.format(inventory.sellable) }}</dd></div>
+    <dl class="hero-stats" aria-label="Collection overview">
+      <div><dt>Works in collection</dt><dd>{{ '{:,}'.format(total_books) }}</dd></div>
+      <div><dt>Copies available</dt><dd>{{ '{:,}'.format(inventory.borrowable) }}</dd></div>
+      <div><dt>Copies for sale</dt><dd>{{ '{:,}'.format(inventory.sellable) }}</dd></div>
     </dl>
     {% endif %}
   </div>
@@ -37,12 +36,20 @@
     <a class="hero-spotlight" href="{{ url_for('work', work_id=spotlight.work_id) }}">
       <div class="spotlight-cover">{{ jacket(spotlight, true) }}</div>
       <div class="spotlight-info">
-        <span class="spotlight-label">书房精选</span>
+        <span class="spotlight-label">Featured pick</span>
         <strong>{{ spotlight.title }}</strong>
         {% if spotlight.authors %}<span class="spotlight-author">{{ spotlight.authors }}</span>{% endif %}
-        <span class="spotlight-action">查看作品 <span aria-hidden="true">↗</span></span>
+        <span class="spotlight-action">View work <span aria-hidden="true">↗</span></span>
       </div>
     </a>
+  </div>
+  {% else %}
+  <div class="catalog-search-art" aria-hidden="true">
+    <span class="catalog-search-stripe stripe-one"></span>
+    <span class="catalog-search-stripe stripe-two"></span>
+    <span class="catalog-search-stripe stripe-three"></span>
+    <span class="catalog-search-stripe stripe-four"></span>
+    <span class="catalog-search-stripe stripe-five"></span>
   </div>
   {% endif %}
 </section>
@@ -50,33 +57,33 @@
 <section class="catalog-shelf" aria-labelledby="shelf-title">
   <div class="shelf-heading">
     <div>
-      <h2 id="shelf-title">{{ '检索结果' if filtered else '浏览书架' }}</h2>
-      {% if result_count is defined %}<p>{{ '{:,}'.format(result_count) }} 部作品</p>{% endif %}
+      <h2 id="shelf-title">{{ 'Search results' if filtered else 'Browse the shelf' }}</h2>
+      {% if result_count is defined %}<p>{{ '{:,}'.format(result_count) }} works</p>{% endif %}
     </div>
     <div class="shelf-filters">
       <div class="field">
-        <label for="availability">馆藏状态</label>
+        <label class="sr-only" for="availability">Availability</label>
         <select id="availability" name="availability" form="catalog-filter">
-          {% for value, label in [('', '全部状态'), ('borrowable', '可借阅'), ('sellable', '可购买'), ('unavailable', '暂无可借')] %}
+          {% for value, label in [('', 'All statuses'), ('borrowable', 'Available'), ('sellable', 'For sale'), ('unavailable', 'Unavailable')] %}
           <option value="{{ value }}"{% if availability == value %} selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
       </div>
       <div class="field">
-        <label for="sort">排序</label>
+        <label class="sr-only" for="sort">Sort</label>
         <select id="sort" name="sort" form="catalog-filter">
-          {% for value, label in [('featured', '默认排序'), ('title', '按书名'), ('newest', '最新上架'), ('rating', '评分较高')] %}
+          {% for value, label in [('featured', 'Default order'), ('title', 'Title'), ('newest', 'Newest'), ('rating', 'Highest rated')] %}
           <option value="{{ value }}"{% if sort == value %} selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
       </div>
-      <button class="button secondary" type="submit" form="catalog-filter">应用筛选</button>
-      {% if filtered %}<a class="reset" href="{{ url_for('catalog') }}">清除</a>{% endif %}
+      <button class="button secondary" type="submit" form="catalog-filter">Apply filters</button>
+      {% if filtered %}<a class="reset" href="{{ url_for('catalog') }}">Clear</a>{% endif %}
     </div>
   </div>
   {% if categories %}
-  <nav class="category-rail" aria-label="馆藏分类">
-    <a href="{{ url_for('catalog', q=term, availability=availability, sort=sort) }}"{% if selected_category is none %} aria-current="page"{% endif %}>全部分类</a>
+  <nav class="category-rail" aria-label="Collection categories">
+    <a href="{{ url_for('catalog', q=term, availability=availability, sort=sort) }}"{% if selected_category is none %} aria-current="page"{% endif %}>All categories</a>
     {% for category in categories %}
     <a href="{{ url_for('catalog', category=category.category_id, q=term, availability=availability, sort=sort) }}"{% if selected_category == category.category_id %} aria-current="page"{% endif %}>
       {{ category.name }}{% if category.work_count is defined %}<span class="category-count">{{ category.work_count }}</span>{% endif %}
@@ -94,16 +101,16 @@
         </div>
         <div class="book-summary">
           <div class="book-heading"><h3>{{ book.title }}</h3><span aria-hidden="true">↗</span></div>
-          <p class="book-author">{{ book.authors or '作者待录入' }}{% if book.first_publish_year %} · {{ book.first_publish_year }}{% endif %}</p>
+          <p class="book-author">{{ book.authors or 'Author not recorded' }}{% if book.first_publish_year %} · {{ book.first_publish_year }}{% endif %}</p>
           <div class="badges">
-            {% if book.borrowable %}<span class="badge good">{{ book.borrowable }} 本可借</span>{% endif %}
-            {% if book.sellable %}<span class="badge sale">{{ book.sellable }} 本可售</span>{% endif %}
-            {% if not book.borrowable and not book.sellable %}<span class="badge">暂无在架副本</span>{% endif %}
+            {% if book.borrowable %}<span class="badge good">{{ book.borrowable }} available</span>{% endif %}
+            {% if book.sellable %}<span class="badge sale">{{ book.sellable }} for sale</span>{% endif %}
+            {% if not book.borrowable and not book.sellable %}<span class="badge">No copies on shelf</span>{% endif %}
           </div>
           {% if book.rating or (book.sellable and book.min_price is defined and book.min_price is not none) %}
           <div class="book-facts">
-            {% if book.rating %}<span class="book-rating"><span aria-hidden="true">★</span><span class="sr-only">评分</span> {{ '%.1f'|format(book.rating) }}</span>{% endif %}
-            {% if book.sellable and book.min_price is defined and book.min_price is not none %}<span class="book-price">¥{{ '%.2f'|format(book.min_price) }} 起</span>{% endif %}
+            {% if book.rating %}<span class="book-rating"><span aria-hidden="true">★</span><span class="sr-only">Rating</span> {{ '%.1f'|format(book.rating) }}</span>{% endif %}
+            {% if book.sellable and book.min_price is defined and book.min_price is not none %}<span class="book-price">from ¥{{ '%.2f'|format(book.min_price) }}</span>{% endif %}
           </div>
           {% endif %}
         </div>
@@ -113,15 +120,15 @@
   </div>
   {% else %}
   <div class="empty shelf-empty">
-    <h3>这一页没有符合条件的作品</h3>
-    <a class="button secondary" href="{{ url_for('catalog') }}">查看全部馆藏</a>
+    <h3>No works match the filters on this page</h3>
+    <a class="button secondary" href="{{ url_for('catalog') }}">View full collection</a>
   </div>
   {% endif %}
   {% if page > 1 or has_next %}
-  <nav class="pagination" aria-label="页码">
-    {% if page > 1 %}<a class="button secondary" href="{{ url_for('catalog', page=page-1, q=term, category=selected_category, availability=availability, sort=sort) }}">← 上一页</a>{% endif %}
-    <span>第 {{ page }} 页{% if total_pages is defined and total_pages %} / 共 {{ total_pages }} 页{% endif %}</span>
-    {% if has_next %}<a class="button secondary" href="{{ url_for('catalog', page=page+1, q=term, category=selected_category, availability=availability, sort=sort) }}">下一页 →</a>{% endif %}
+  <nav class="pagination" aria-label="Pagination">
+    {% if page > 1 %}<a class="button secondary" href="{{ url_for('catalog', page=page-1, q=term, category=selected_category, availability=availability, sort=sort) }}">← Previous</a>{% endif %}
+    <span>Page {{ page }}{% if total_pages is defined and total_pages %} of {{ total_pages }}{% endif %}</span>
+    {% if has_next %}<a class="button secondary" href="{{ url_for('catalog', page=page+1, q=term, category=selected_category, availability=availability, sort=sort) }}">Next →</a>{% endif %}
   </nav>
   {% endif %}
 </section>

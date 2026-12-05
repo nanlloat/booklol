@@ -4,7 +4,7 @@ from flask import abort, flash, g, redirect, render_template, session, url_for
 
 
 CART_LIMIT = 12
-ORDER_STATUS = {"pending": "待支付", "paid": "已支付", "cancelled": "已取消"}
+ORDER_STATUS = {"pending": "Pending", "paid": "Paid", "cancelled": "Cancelled"}
 
 
 def forget_purchased_copies(copy_ids):
@@ -60,7 +60,7 @@ def register_commerce(app, *, require_role, rows, transaction, lock_copy, stock_
                 )
             }
             items = [
-                current.get(copy_id, {"copy_id": copy_id, "work_id": work_id, "title": "副本已移除", "status": "missing"})
+                current.get(copy_id, {"copy_id": copy_id, "work_id": work_id, "title": "Book removed", "status": "missing"})
                 for work_id, copy_id in selected
             ]
         available = [item for item in items if item["status"] == "for_sale"]
@@ -80,15 +80,15 @@ def register_commerce(app, *, require_role, rows, transaction, lock_copy, stock_
         if not copies:
             abort(404)
         if copies[0]["status"] != "for_sale":
-            raise stock_conflict("这本副本目前不可售。")
+            raise stock_conflict("This copy is not for sale right now.")
         items = session.get("cart", [])
         if any(item[1] == copy_id for item in items):
-            flash("这本副本已在购物袋里。", "success")
+            flash("This copy is already in your bag.", "success")
         elif len(items) >= CART_LIMIT:
-            raise stock_conflict(f"购物袋最多可放 {CART_LIMIT} 册，请先结账或移除副本。")
+            raise stock_conflict(f"Your bag holds at most {CART_LIMIT} copies. Check out or remove one first.")
         else:
             session["cart"] = [*items, [work_id, copy_id]]
-            flash("已加入购物袋。", "success")
+            flash("Added to your bag.", "success")
         return redirect(url_for("work", work_id=work_id), code=303)
 
     @app.post("/cart/items/<int:copy_id>/remove")
@@ -110,11 +110,11 @@ def register_commerce(app, *, require_role, rows, transaction, lock_copy, stock_
             for work_id, copy_id in sorted(items):
                 copy = lock_copy(cursor, work_id, copy_id)
                 if copy["status"] != "for_sale":
-                    raise stock_conflict("购物袋中有副本已不可售。移除后即可重新结账。")
+                    raise stock_conflict("Some copies in your bag are no longer for sale. Remove them to check out.")
                 copies.append(copy)
             order_id = create_paid_order(cursor, g.viewer["member_id"], copies)
         session.pop("cart", None)
-        flash("演示结账成功，已生成订单。", "success")
+        flash("Checkout complete. Order created.", "success")
         return redirect(url_for("order_details", order_id=order_id), code=303)
 
     @app.get("/account/orders/<int:order_id>")

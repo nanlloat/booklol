@@ -1,21 +1,21 @@
 {% extends 'base.html' %}
-{% block title %}订单 #{{ order.order_id }} · Booklol{% endblock %}
+{% block title %}Order #{{ order.order_id }} · Booklol{% endblock %}
 {% block content %}
-<a class="back" href="{{ url_for('staff.activity', section='sales', range=request.args.get('range'), status=request.args.get('status'), q=request.args.get('q'), page=request.args.get('page')) }}">← 返回销售流水</a>
+<a class="back" href="{{ url_for('staff.activity', section='sales', range=request.args.get('range'), status=request.args.get('status'), q=request.args.get('q'), page=request.args.get('page')) }}">← Back to sales ledger</a>
 <section class="page-hero intro">
   <div>
-    <h1>订单 #{{ order.order_id }}</h1>
+    <h1>Order #{{ order.order_id }}</h1>
     <p>{{ order.display_name }} · {{ order.username }}</p>
-    <p>下单 {{ order.created_at.strftime('%Y-%m-%d %H:%M') }}{% if order.paid_at %} · 支付 {{ order.paid_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}</p>
+    <p>Placed {{ order.created_at.strftime('%Y-%m-%d %H:%M') }}{% if order.paid_at %} · Paid {{ order.paid_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}</p>
   </div>
   <span class="badge {{ 'good' if order.status == 'paid' else 'sale' if order.status == 'pending' else '' }}">{{ statuses[order.status] }}</span>
 </section>
 <section class="section" aria-labelledby="order-items">
-  <div class="section-heading"><h2 id="order-items">副本明细</h2></div>
+  <div class="section-heading"><h2 id="order-items">Items</h2></div>
   {% if items %}
   <div class="table-wrap">
     <table>
-      <thead><tr><th scope="col">作品</th><th scope="col">副本条码</th><th scope="col">ISBN</th><th scope="col">订单单价</th></tr></thead>
+      <thead><tr><th scope="col">Work</th><th scope="col">Barcode</th><th scope="col">ISBN</th><th scope="col">Unit price</th></tr></thead>
       <tbody>
         {% for item in items %}
         <tr>
@@ -24,9 +24,9 @@
         </tr>
         {% endfor %}
       </tbody>
-      <tfoot><tr><th colspan="3" scope="row">订单总额</th><td>¥{{ '{:,.2f}'.format(order.total_amount) }}</td></tr></tfoot>
+      <tfoot><tr><th colspan="3" scope="row">Order total</th><td>¥{{ '{:,.2f}'.format(order.total_amount) }}</td></tr></tfoot>
     </table>
   </div>
-  {% else %}<p class="empty">此订单没有副本明细。</p>{% endif %}
+  {% else %}<p class="empty">This order has no items.</p>{% endif %}
 </section>
 {% endblock %}

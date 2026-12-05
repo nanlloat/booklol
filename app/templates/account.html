@@ -1,31 +1,30 @@
 {% extends 'base.html' %}
 {% import 'reader_tools.html' as reader with context %}
-{% block title %}我的书房 · Booklol{% endblock %}
+{% block title %}My library · Booklol{% endblock %}
 {% block content %}
 {% set reservations = reservations|default([]) %}
 {% set reviews = reviews|default([]) %}
 {% set active_loans = loans|rejectattr('return_date')|list %}
 <section class="page-hero account-hero">
   <div>
-    <h1>我的书房</h1>
-    <p>{{ g.viewer.display_name }} 的借阅、预约、订单与评价。</p>
+    <h1>My library</h1>
   </div>
   <dl class="account-stats">
-    <div><dt>借阅中</dt><dd>{{ active_loans|length }}</dd></div>
-    <div><dt>预约中</dt><dd>{{ reservations|selectattr('status', 'equalto', 'waiting')|list|length }}</dd></div>
-    <div><dt>近期订单</dt><dd>{{ orders|length }}</dd></div>
+    <div><dt>Active loans</dt><dd>{{ active_loans|length }}</dd></div>
+    <div><dt>Reservations</dt><dd>{{ reservations|selectattr('status', 'equalto', 'waiting')|list|length }}</dd></div>
+    <div><dt>Recent orders</dt><dd>{{ orders|length }}</dd></div>
   </dl>
 </section>
-<nav class="section-nav" aria-label="我的书房栏目">
-  <a href="#loans">借阅</a><a href="#reservations">预约</a><a href="#orders">订单</a><a href="#reviews">评价</a>
+<nav class="section-nav" aria-label="My library sections">
+  <a href="#loans">Loans</a><a href="#reservations">Reservations</a><a href="#orders">Orders</a><a href="#reviews">Reviews</a>
 </nav>
 
 <section class="section panel" id="loans" aria-labelledby="loans-title">
-  <div class="section-heading"><h2 id="loans-title">借阅</h2><span class="section-meta">{{ loans|length }} 条记录</span></div>
+  <div class="section-heading"><h2 id="loans-title">Loans</h2><span class="section-meta">{{ loans|length }} records</span></div>
   {% if loans %}
-  <div class="table-wrap" tabindex="0" role="region" aria-label="借阅记录">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Loan records">
     <table>
-      <thead><tr><th scope="col">作品 / 副本</th><th scope="col">借阅日</th><th scope="col">应还日</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+      <thead><tr><th scope="col">Title / barcode</th><th scope="col">Borrowed</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
       <tbody>
       {% for loan in loans %}
         <tr>
@@ -33,18 +32,20 @@
           <td class="data-date">{{ loan.loan_date }}</td>
           <td class="data-date">{{ loan.due_date }}</td>
           <td>
-            {% if loan.return_date %}<span class="badge">{{ loan.return_date }} 已归还</span>
-            {% elif loan.overdue_days %}<span class="badge alert">逾期 {{ loan.overdue_days }} 天</span>
-            {% else %}<span class="badge good">借阅中</span>{% endif %}
+            {% if loan.return_date %}<span class="badge">Returned {{ loan.return_date }}</span>
+            {% elif loan.overdue_days %}<span class="badge alert">Overdue {{ loan.overdue_days }} days</span>
+            {% else %}<span class="badge good">On loan</span>{% endif %}
           </td>
           <td>
             {% if not loan.return_date %}
             <div class="inline-actions">
               {{ reader.renew_action(loan) }}
-              <form method="post" action="{{ url_for('return_copy', work_id=loan.work_id, copy_id=loan.copy_id) }}">
+              <form method="post"
+      action="{{ url_for('return_copy', work_id=loan.work_id, copy_id=loan.copy_id) }}"
+      onsubmit="return window.confirm('Return this book?');">
                 <input type="hidden" name="csrf" value="{{ session.csrf }}">
                 <input type="hidden" name="loan_id" value="{{ loan.loan_id }}">
-                <button class="button secondary" type="submit">归还</button>
+                <button class="button secondary" type="submit">Return</button>
               </form>
             </div>
             {% else %}<span class="muted">—</span>{% endif %}
@@ -54,38 +55,43 @@
       </tbody>
     </table>
   </div>
-  {% else %}<p class="empty">暂无借阅记录。</p>{% endif %}
+  {% else %}<p class="empty">No loans recorded.</p>{% endif %}
 </section>
 
 <section class="section panel" id="reservations" aria-labelledby="reservations-title">
-  <div class="section-heading"><h2 id="reservations-title">预约</h2><span class="section-meta">{{ reservations|length }} 条记录</span></div>
+  <div class="section-heading"><h2 id="reservations-title">Reservations</h2><span class="section-meta">{{ reservations|length }} records</span></div>
   {{ reader.reservation_panel(reservations) }}
 </section>
 
 <section class="section panel" id="orders" aria-labelledby="orders-title">
-  <div class="section-heading"><h2 id="orders-title">订单</h2><span class="section-meta">{{ orders|length }} 条记录</span></div>
+  <div class="section-heading"><h2 id="orders-title">Orders</h2><span class="section-meta">{{ orders|length }} records</span></div>
   {% if orders %}
-  {% set status_names = {'pending': '待支付', 'paid': '已支付', 'cancelled': '已取消'} %}
-  <div class="table-wrap" tabindex="0" role="region" aria-label="订单记录">
+  {% set status_names = {'pending': 'Pending', 'paid': 'Paid', 'cancelled': 'Cancelled'} %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Order records">
     <table>
-      <thead><tr><th scope="col">订单号</th><th scope="col">下单日</th><th scope="col">状态</th><th scope="col">件数</th><th scope="col">订单总额</th><th scope="col">明细合计</th></tr></thead>
+      <thead><tr><th scope="col">Order</th><th scope="col">Placed</th><th scope="col">Status</th><th scope="col">Items</th><th scope="col">Order total</th><th scope="col">Item total</th></tr></thead>
       <tbody>
         {% for order in orders %}
         <tr>
-          <td><a class="text-link data-code" href="{{ url_for('order_details', order_id=order.order_id) }}">#{{ order.order_id }} <span aria-hidden="true">↗</span></a></td><td class="data-date">{{ order.created_at.date() }}</td>
+          <td>
+            <a class="text-link data-code" href="{{ url_for('order_details', order_id=order.order_id) }}">
+              #{{ order.order_id }}   View details <span aria-hidden="true">↗</span>
+            </a>
+          </td>
+          <td class="data-date">{{ order.created_at.date() }}</td>
           <td><span class="badge {{ 'good' if order.status == 'paid' else '' }}">{{ status_names[order.status] }}</span></td>
           <td>{{ order.item_count }}</td><td class="data-price">¥{{ '%.2f'|format(order.total_amount) }}</td>
-          <td class="data-price">¥{{ '%.2f'|format(order.item_total) }}{% if order.item_total != order.total_amount %} <span class="badge alert">金额异常</span>{% endif %}</td>
+          <td class="data-price">¥{{ '%.2f'|format(order.item_total) }}{% if order.item_total != order.total_amount %} <span class="badge alert">Amount mismatch</span>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  {% else %}<p class="empty">暂无订单记录。</p>{% endif %}
+  {% else %}<p class="empty">No orders recorded.</p>{% endif %}
 </section>
 
 <section class="section panel" id="reviews" aria-labelledby="reviews-title">
-  <div class="section-heading"><h2 id="reviews-title">评价</h2><span class="section-meta">{{ reviews|length }} 条记录</span></div>
+  <div class="section-heading"><h2 id="reviews-title">Reviews</h2><span class="section-meta">{{ reviews|length }} records</span></div>
   {{ reader.reviews_panel(reviews) }}
 </section>
 {% endblock %}

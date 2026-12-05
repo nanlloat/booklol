@@ -21,6 +21,7 @@ from reportlab.platypus import Image, PageBreak, Paragraph, SimpleDocTemplate, S
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "output" / "results"
+FIGURES = ROOT / "db" / "db" / "图"
 INK = colors.HexColor("#192D31")
 TEXT = colors.HexColor("#25383B")
 MUTED = colors.HexColor("#52686B")
@@ -191,11 +192,15 @@ def overview(story, metadata):
         p("Group information and contribution statement", "h2"),
     ])
     members = metadata.get("members") or [
-        {"name": "Li Nan", "major": "To be confirmed", "contribution": "Database lead, as recorded in the supplied database handoff."},
-        {"name": "Remaining members", "major": "To be confirmed", "contribution": "Confirm the group roster and each member’s contribution before submission."},
+        {"name": "Li Nan", "student_id": "—", "major": "—", "contribution": "—"},
+        {"name": "Jia Honghao", "student_id": "—", "major": "—", "contribution": "—"},
+        {"name": "Xiong Xinyue", "student_id": "—", "major": "—", "contribution": "—"},
+        {"name": "Bai Yuanning", "student_id": "—", "major": "—", "contribution": "—"},
+        {"name": "Feng Junyan", "student_id": "—", "major": "—", "contribution": "—"},
     ]
-    story.append(table(["Name", "Undergraduate major", "Contribution"],
-                       [(member["name"], member["major"], member["contribution"]) for member in members], [117, 130, 256]))
+    story.append(table(["Name", "Student ID"],
+                       [(member.get("name", "—"), member.get("student_id", "—")) for member in members],
+                       [260, 180]))
     story.extend([p("Evaluation goals", "h2"),
                   p("Verify inventory rules under competing requests, measure throughput and tail latency as the number of concurrent clients grows, "
                     "and quantify the storage cost of both the deployed indexes and repeated catalog metadata."), PageBreak()])
@@ -207,7 +212,15 @@ def technical(story):
         p("The application uses server-rendered Flask routes and Jinja templates, with HTML/CSS in the browser and PyMySQL connecting to MySQL 8.0. "
           "GET routes show the catalog, account and staff records. POST routes validate the session and request, execute a transaction and redirect to a fresh view. "
           "Staff can filter circulation and sales, inspect order details, and export the current filtered page as CSV."),
-        architecture(), p("Inventory writes", "h2"),
+    ])
+    architecture_png = FIGURES / "System-architecture.png"
+    if architecture_png.exists():
+        story.extend([figure(architecture_png),
+                      p("Figure 1. System architecture: browser, Flask / Jinja application and MySQL / InnoDB storage.", "small")])
+    else:
+        story.append(architecture())
+    story.extend([
+        p("Inventory writes", "h2"),
         table(["Operation", "Atomic changes in MySQL"], [
             ("Borrow", "Lock work, then copy. Check available status, insert the loan and set the copy to on_loan."),
             ("Return", "Lock the same rows, close the exact active loan and transfer the copy to the first waiting member, or restore available status."),
@@ -226,12 +239,20 @@ def technical(story):
 
 
 def database(story):
-    er = next((ROOT / "db" / "db").glob("*/ER-Chen.png"))
+    er = FIGURES / "ER-Chen.png"
+    relational = FIGURES / "关系模型.png"
     story.extend([
         p("Database design", "h1"),
         p("A work can have multiple ISBN editions, and an edition can have multiple individually tracked copies. Authors and categories each have a many-to-many relationship with works. "
           "Loans and order items reference physical copies, whereas reservations and reviews reference works."),
-        figure(er), p("Figure 2. Conceptual ER diagram supplied with the database design. The source image is included in the repository.", "small"),
+    ])
+    if er.exists():
+        story.extend([figure(er),
+                      p("Figure 2. Conceptual ER diagram in Chen notation. Underlined attributes are keys; the dashed attribute is derived.", "small")])
+    if relational.exists():
+        story.extend([figure(relational),
+                      p("Figure 3. Relational schema with all 13 tables, all columns and crow's-foot cardinality.", "small")])
+    story.extend([
         p("Normalization and stored state", "h2"),
         p("Core catalog relations follow third normal form for their modeled dependencies. The work owns the title and description, the edition owns ISBN, format, price and cover URL, "
           "and the copy owns the barcode, condition and state. Authors and categories are represented by keys in bridge tables. "
@@ -265,6 +286,10 @@ def correctness(story, cases):
                       Spacer(1, 7), p("Root time to the last row, from one plan execution per condition. Raw operator trees and the cutoff date are in each index.tsv.", "small")])
     else:
         story.append(p("See index.tsv for raw plans and actual execution times when the experiments are run.", "small"))
+    index_png = FIGURES / "Index-experiment.png"
+    if index_png.exists():
+        story.extend([Spacer(1, 7), figure(index_png),
+                      p("Figure 4. Matched index experiment: index range scan versus full table scan on the same overdue predicate.", "small")])
     story.append(PageBreak())
 
 
@@ -285,7 +310,7 @@ def pressure(story, cases):
                    "Each write locks a copy and exercises both state changes, then removes its temporary loan before committing. "
                    "Latency includes driver execution, fetching and applicable commit time. The p95 is the 95th percentile among successful operations."))
     if (RESULTS / "pressure.png").exists():
-        story.extend([figure(RESULTS / "pressure.png"), p("Figure 3. Median throughput and p95 across repeats. Shading shows the observed range.", "small")])
+        story.extend([figure(RESULTS / "pressure.png"), p("Figure 5. Median throughput and p95 across repeats. Shading shows the observed range.", "small")])
     if reference:
         observed = []
         for (workload, workers), runs in sorted(reference["groups"].items(), key=lambda group: (group[0][0] != "read", group[0][1])):
@@ -336,7 +361,7 @@ def storage(story, cases):
           "The script checks coverage and field equality before measuring pages."),
     ])
     if (RESULTS / "storage.png").exists():
-        story.extend([figure(RESULTS / "storage.png"), p("Figure 4. Deployed table allocation and equivalent catalog-only storage comparison.", "small")])
+        story.extend([figure(RESULTS / "storage.png"), p("Figure 6. Deployed table allocation and equivalent catalog-only storage comparison.", "small")])
     rows = []
     for label, case in cases.items():
         if case:
@@ -381,7 +406,7 @@ def finish(story, metadata):
         p("Links to deliverables", "h2"),
         p("Source code repository &nbsp; " + safe_link(metadata.get("repository_url"), "Repository URL pending.")),
         p("Video demonstration &nbsp; " + safe_link(metadata.get("video_url"), "Accessible video URL pending.")),
-        p("The local Database Experiments page reads recorded S and M results. Visitors can switch workload, compare throughput, p95 latency and storage, and download the load CSV and storage TSV.", "small"),
+        p("The clerk-only Database Experiments page reads recorded S and M results. Clerks can switch workload, compare throughput, p95 latency and storage, and download the load CSV and storage TSV.", "small"),
         p("The project folder includes source code, setup instructions, raw results and the demo walkthrough. "
           "Update the group roster, majors, contribution statement and accessible URLs in the report metadata before final submission.", "small"),
     ])

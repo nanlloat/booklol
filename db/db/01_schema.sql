@@ -1,28 +1,28 @@
 -- =====================================================================
---  booklol · 数据库模式 (Schema)          MySQL 8.0.16+ · InnoDB · utf8mb4
+--  booklol · Database schema              MySQL 8.0.16+ · InnoDB · utf8mb4
 -- ---------------------------------------------------------------------
---  用法  ：建库（字符集 utf8mb4 / 排序规则 utf8mb4_general_ci）后执行本文件。
---         Navicat：右键库名 →「运行 SQL 文件」；CLI：mysql -u root -p booklol < 01_schema.sql
---         库、表、连接三者排序规则须一致，否则字符串比较报 1267。
+--  Usage: create the database (charset utf8mb4 / collation utf8mb4_general_ci), then run this file.
+--         Navicat: right-click the database, then "Run SQL File"; CLI: mysql -u root -p booklol < 01_schema.sql
+--         Database, table, and connection collations must match, or string comparison raises error 1267.
 --
---  【版本】MySQL ≥ 8.0.16。CHECK 约束自 8.0.16 起真正生效，5.7 会解析但静默忽略。
+--  [Version] MySQL >= 8.0.16. CHECK constraints are enforced from 8.0.16; 5.7 parses them but silently ignores them.
 --
---  【注意】MySQL 不支持部分唯一索引，业务规则①④改用「虚拟生成列 + 唯一索引」等价实现：
---      open_copy_id = IF(return_date IS NULL, copy_id, NULL)  已还时为 NULL
---      UNIQUE KEY (open_copy_id)                              NULL 之间不冲突
+--  [Note] MySQL has no partial unique index, so business rules ① and ④ use a virtual generated column plus a unique index:
+--      open_copy_id = IF(return_date IS NULL, copy_id, NULL)  NULL once returned
+--      UNIQUE KEY (open_copy_id)                              NULLs do not conflict
 --
---  规则归属
---    ① 同一副本最多一条未结借阅   ④ 一人一作品最多一条等待预约   ⑤ 一人一作品最多一条评价
---       → 数据库约束（本文件）
---    ② 订单总额 = Σ 明细   ③ 副本状态只走合法跳变
---       → 应用层事务（数据库以 CHECK 兜底非法取值）
+--  Rule placement
+--    ① At most one open loan per copy   ④ At most one waiting reservation per member per work   ⑤ At most one review per member per work
+--       → database constraints (this file)
+--    ② Order total = Σ line items   ③ Copy status only changes through legal transitions
+--       → application transactions (CHECK constraints reject illegal values)
 --
---  约束命名  ck_ 检查 / uq_ 唯一 / fk_ 外键 / idx_ 索引
+--  Constraint naming  ck_ check / uq_ unique / fk_ foreign key / idx_ index
 -- =====================================================================
 
 SET NAMES utf8mb4 COLLATE utf8mb4_general_ci;
 
--- ---- 开发期重置：按依赖倒序删除（正式环境请勿执行） ----
+-- ---- Development reset: drop in dependency order (do not run in production) ----
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS reviews, order_items, orders, reservations, loans,
                      work_categories, work_authors, categories, authors,
@@ -30,14 +30,14 @@ DROP TABLE IF EXISTS reviews, order_items, orders, reservations, loans,
 SET FOREIGN_KEY_CHECKS = 1;
 
 
--- ---- ① 核心：作品 → 版本 → 副本（三层书）+ 会员 ----
+-- ---- ① Core: work → edition → copy (three-level book model) + members ----
 
 CREATE TABLE works (
     work_id            BIGINT       NOT NULL AUTO_INCREMENT,
-    title              VARCHAR(300) NOT NULL                COMMENT '书名（作品级）',
-    description        TEXT         NULL                    COMMENT '简介；搜索的目标字段',
-    language           VARCHAR(10)  NOT NULL DEFAULT 'zh'   COMMENT 'zh 中文 | en 英文 | other 其他',
-    first_publish_year INT          NULL                    COMMENT '首次出版年',
+    title              VARCHAR(300) NOT NULL                COMMENT 'Title (work level)',
+    description        TEXT         NULL                    COMMENT 'Description; the field searched by keyword',
+    language           VARCHAR(10)  NOT NULL DEFAULT 'zh'   COMMENT 'zh Chinese | en English | other',
+    first_publish_year INT          NULL                    COMMENT 'First publication year',
     created_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (work_id),
     KEY idx_works_title (title),
@@ -45,17 +45,17 @@ CREATE TABLE works (
     CONSTRAINT ck_works_year     CHECK (first_publish_year IS NULL
                                         OR first_publish_year BETWEEN 1000 AND 2100)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
- COMMENT='作品：跨版本不变的信息（书名、简介、语种）';
+ COMMENT='Work: attributes shared across editions (title, description, language)';
 
 CREATE TABLE editions (
     edition_id   BIGINT        NOT NULL AUTO_INCREMENT,
-    work_id      BIGINT        NOT NULL                  COMMENT '所属作品',
-    isbn         VARCHAR(17)   NOT NULL                  COMMENT '版本唯一标识',
+    work_id      BIGINT        NOT NULL                  COMMENT 'Owning work',
+    isbn         VARCHAR(17)   NOT NULL                  COMMENT 'Unique edition identifier',
     publisher    VARCHAR(120)  NULL,
     publish_date DATE          NULL,
-    list_price   DECIMAL(10,2) NOT NULL                  COMMENT '定价（会变；订单里存成交快照）',
-    format       VARCHAR(10)   NOT NULL DEFAULT 'paperback' COMMENT 'paperback 平装 | hardcover 精装',
-    cover_url    VARCHAR(500)  NULL                      COMMENT '封面图 URL（外链或本地路径）；NULL 时前端用占位图',
+    list_price   DECIMAL(10,2) NOT NULL                  COMMENT 'List price (may change; orders store a snapshot)',
+    format       VARCHAR(10)   NOT NULL DEFAULT 'paperback' COMMENT 'paperback | hardcover',
+    cover_url    VARCHAR(500)  NULL                      COMMENT 'Cover image URL (remote or local); front end uses a placeholder when NULL',
     PRIMARY KEY (edition_id),
     UNIQUE KEY uq_editions_isbn (isbn),
     KEY idx_editions_work (work_id),
@@ -63,16 +63,16 @@ CREATE TABLE editions (
     CONSTRAINT ck_editions_price  CHECK (list_price >= 0),
     CONSTRAINT ck_editions_format CHECK (format IN ('paperback','hardcover'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
- COMMENT='版本：一个 ISBN 一行（出版社、定价、版式）';
+ COMMENT='Edition: one row per ISBN (publisher, price, format)';
 
 CREATE TABLE copies (
     copy_id        BIGINT      NOT NULL AUTO_INCREMENT,
     edition_id     BIGINT      NOT NULL,
-    barcode        VARCHAR(32) NOT NULL              COMMENT '实体书条码（唯一）',
-    copy_condition VARCHAR(6)  NOT NULL DEFAULT 'good' COMMENT '品相：new 新 | good 良 | fair 可',
+    barcode        VARCHAR(32) NOT NULL              COMMENT 'Physical copy barcode (unique)',
+    copy_condition VARCHAR(6)  NOT NULL DEFAULT 'good' COMMENT 'Condition: new | good | fair',
     status         VARCHAR(10) NOT NULL DEFAULT 'available'
-                   COMMENT 'available 在库可借 | for_sale 在库可售 | on_loan 已借 | sold 已售 | lost 遗失',
-    acquired_at    DATE        NOT NULL              COMMENT '入库日',
+                   COMMENT 'available on shelf, loanable | for_sale on shelf, sellable | on_loan out on loan | sold | lost',
+    acquired_at    DATE        NOT NULL              COMMENT 'Acquisition date',
     note           VARCHAR(200) NULL,
     PRIMARY KEY (copy_id),
     UNIQUE KEY uq_copies_barcode (barcode),
@@ -82,28 +82,28 @@ CREATE TABLE copies (
     CONSTRAINT ck_copies_status    CHECK (status IN
         ('available','for_sale','on_loan','sold','lost'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
- COMMENT='副本：唯一的库存单位，既能借也能卖';
+ COMMENT='Copy: the unit of inventory, both loanable and sellable';
 
--- 注：字段原名 condition，但 CONDITION 是 MySQL 保留字，必须加反引号才能用 ——
---     为避免团队每次写 SQL 都要记得转义，改名为 copy_condition。
+-- Note: the column was originally named condition, but CONDITION is a MySQL reserved word
+--       and requires backticks. Renamed to copy_condition so the team never has to escape it.
 
 CREATE TABLE members (
     member_id     BIGINT       NOT NULL AUTO_INCREMENT,
     username      VARCHAR(50)  NOT NULL,
-    password_hash VARCHAR(128) NOT NULL             COMMENT '只存哈希，绝不存明文',
+    password_hash VARCHAR(128) NOT NULL             COMMENT 'Stores a hash only, never the plaintext',
     email         VARCHAR(120) NULL,
     display_name  VARCHAR(50)  NOT NULL,
-    role          VARCHAR(6)   NOT NULL DEFAULT 'reader' COMMENT 'reader 读者 | clerk 店员',
-    joined_at     DATE         NOT NULL             COMMENT '注册日',
+    role          VARCHAR(6)   NOT NULL DEFAULT 'reader' COMMENT 'reader | clerk',
+    joined_at     DATE         NOT NULL             COMMENT 'Registration date',
     PRIMARY KEY (member_id),
     UNIQUE KEY uq_members_username (username),
     UNIQUE KEY uq_members_email (email),
     CONSTRAINT ck_members_role CHECK (role IN ('reader','clerk'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
- COMMENT='会员：一张表 + role 字段（刻意不做权限系统）';
+ COMMENT='Member: one table with a role column (no separate permission system by design)';
 
 
--- ---- ② 目录：作者与分类（两张 M:N 连接表） ----
+-- ---- ② Catalog: authors and categories (two M:N join tables) ----
 
 CREATE TABLE authors (
     author_id  BIGINT       NOT NULL AUTO_INCREMENT,
@@ -113,19 +113,19 @@ CREATE TABLE authors (
     CONSTRAINT ck_authors_year CHECK (birth_year IS NULL
                                       OR birth_year BETWEEN 1000 AND 2100)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
- COMMENT='作者';
+ COMMENT='Author';
 
 CREATE TABLE work_authors (
     work_id      BIGINT   NOT NULL,
     author_id    BIGINT   NOT NULL,
-    author_order SMALLINT NOT NULL DEFAULT 1 COMMENT '署名顺序：1 为第一作者',
+    author_order SMALLINT NOT NULL DEFAULT 1 COMMENT 'Credit order: 1 is the first author',
     PRIMARY KEY (work_id, author_id),
     KEY idx_work_authors_author (author_id),
     CONSTRAINT fk_work_authors_work   FOREIGN KEY (work_id)   REFERENCES works(work_id),
     CONSTRAINT fk_work_authors_author FOREIGN KEY (author_id) REFERENCES authors(author_id),
     CONSTRAINT ck_work_authors_order  CHECK (author_order >= 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
- COMMENT='M:N 作品—作者，含署名顺序';
+ COMMENT='M:N work–author with credit order';
 
 CREATE TABLE categories (
     category_id BIGINT      NOT NULL AUTO_INCREMENT,
@@ -133,7 +133,7 @@ CREATE TABLE categories (
     PRIMARY KEY (category_id),
     UNIQUE KEY uq_categories_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
- COMMENT='分类（单级，刻意不做分类树）';
+ COMMENT='Category (single level, no category tree by design)';
 
 CREATE TABLE work_categories (
     work_id     BIGINT NOT NULL,
@@ -143,22 +143,22 @@ CREATE TABLE work_categories (
     CONSTRAINT fk_work_categories_work FOREIGN KEY (work_id)     REFERENCES works(work_id),
     CONSTRAINT fk_work_categories_cat  FOREIGN KEY (category_id) REFERENCES categories(category_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
- COMMENT='M:N 作品—分类';
+ COMMENT='M:N work–category';
 
 
--- ---- ③ 业务：借阅 / 预约 / 订单 / 评价 ----
+-- ---- ③ Business: loans / reservations / orders / reviews ----
 
 CREATE TABLE loans (
     loan_id      BIGINT   NOT NULL AUTO_INCREMENT,
     copy_id      BIGINT   NOT NULL,
     member_id    BIGINT   NOT NULL,
-    loan_date    DATE     NOT NULL              COMMENT '借出日',
-    due_date     DATE     NOT NULL              COMMENT '应还日 = 借出日 + 30 天',
-    return_date  DATE     NULL                  COMMENT '归还日；NULL = 未结（全系统关键语义）',
-    renew_count  SMALLINT NOT NULL DEFAULT 0    COMMENT '续借次数，上限 2',
-    -- ↓↓↓ 业务规则① 的载体：未结时等于 copy_id，已还时为 NULL
+    loan_date    DATE     NOT NULL              COMMENT 'Loan date',
+    due_date     DATE     NOT NULL              COMMENT 'Due date = loan date + 30 days',
+    return_date  DATE     NULL                  COMMENT 'Return date; NULL = open (key semantic across the system)',
+    renew_count  SMALLINT NOT NULL DEFAULT 0    COMMENT 'Renew count, maximum 2',
+    -- ↓↓↓ Carries business rule ①: equals copy_id while open, NULL once returned
     open_copy_id BIGINT GENERATED ALWAYS AS (IF(return_date IS NULL, copy_id, NULL)) VIRTUAL
-                 COMMENT '业务规则①：配合唯一索引实现"同一副本最多一条未结借阅"',
+                 COMMENT 'Business rule ①: with the unique index, allows at most one open loan per copy',
     PRIMARY KEY (loan_id),
     UNIQUE KEY uq_loans_one_open_per_copy (open_copy_id),
     KEY idx_loans_member (member_id, return_date),
@@ -170,16 +170,16 @@ CREATE TABLE loans (
     CONSTRAINT ck_loans_return CHECK (return_date IS NULL OR return_date >= loan_date),
     CONSTRAINT ck_loans_renew  CHECK (renew_count BETWEEN 0 AND 2)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
- COMMENT='借阅：return_date IS NULL = 未结';
+ COMMENT='Loan: return_date IS NULL = open';
 
 CREATE TABLE reservations (
     reservation_id    BIGINT      NOT NULL AUTO_INCREMENT,
-    work_id           BIGINT      NOT NULL                COMMENT '按作品排队（副本可互换）',
+    work_id           BIGINT      NOT NULL                COMMENT 'Queue is per work (copies are interchangeable)',
     member_id         BIGINT      NOT NULL,
-    reserved_at       DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '排队顺序靠它',
+    reserved_at       DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Defines queue order',
     status            VARCHAR(10) NOT NULL DEFAULT 'waiting'
-                      COMMENT 'waiting 等待 | converted 已转借 | cancelled 已取消',
-    -- ↓↓↓ 业务规则④ 的载体：只有"等待中"才参与唯一性判断
+                      COMMENT 'waiting | converted to loan | cancelled',
+    -- ↓↓↓ Carries business rule ④: only waiting rows take part in the uniqueness check
     waiting_work_id   BIGINT GENERATED ALWAYS AS (IF(status = 'waiting', work_id,   NULL)) VIRTUAL,
     waiting_member_id BIGINT GENERATED ALWAYS AS (IF(status = 'waiting', member_id, NULL)) VIRTUAL,
     PRIMARY KEY (reservation_id),
@@ -189,14 +189,14 @@ CREATE TABLE reservations (
     CONSTRAINT fk_reservations_member FOREIGN KEY (member_id) REFERENCES members(member_id),
     CONSTRAINT ck_reservations_status CHECK (status IN ('waiting','converted','cancelled'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
- COMMENT='预约：按作品排队，还书时转借给队首';
+ COMMENT='Reservation: queue per work; a return converts the head of the queue to a loan';
 
 CREATE TABLE orders (
     order_id     BIGINT        NOT NULL AUTO_INCREMENT,
     member_id    BIGINT        NOT NULL,
     status       VARCHAR(10)   NOT NULL DEFAULT 'pending'
-                 COMMENT 'pending 待支付 | paid 已支付 | cancelled 已取消',
-    total_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '业务规则②：必须等于 Σ 订单明细',
+                 COMMENT 'pending | paid | cancelled',
+    total_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT 'Business rule ②: must equal the sum of line items',
     created_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     paid_at      DATETIME      NULL,
     PRIMARY KEY (order_id),
@@ -206,25 +206,25 @@ CREATE TABLE orders (
     CONSTRAINT ck_orders_total   CHECK (total_amount >= 0),
     CONSTRAINT ck_orders_paid_at CHECK (status <> 'paid' OR paid_at IS NOT NULL)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
- COMMENT='订单：total_amount = Σ 订单明细';
+ COMMENT='Order: total_amount = sum of line items';
 
 CREATE TABLE order_items (
     order_id   BIGINT        NOT NULL,
     copy_id    BIGINT        NOT NULL,
-    unit_price DECIMAL(10,2) NOT NULL COMMENT '成交单价快照（定价会变，历史订单不能跟着变）',
+    unit_price DECIMAL(10,2) NOT NULL COMMENT 'Unit price snapshot (list price changes; historical orders must not)',
     PRIMARY KEY (order_id, copy_id),
     KEY idx_order_items_copy (copy_id),
     CONSTRAINT fk_order_items_order FOREIGN KEY (order_id) REFERENCES orders(order_id) ON DELETE CASCADE,
     CONSTRAINT fk_order_items_copy  FOREIGN KEY (copy_id)  REFERENCES copies(copy_id),
     CONSTRAINT ck_order_items_price CHECK (unit_price >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
- COMMENT='订单明细：unit_price 为成交单价快照';
+ COMMENT='Order line item: unit_price is the sale price snapshot';
 
 CREATE TABLE reviews (
     review_id  BIGINT       NOT NULL AUTO_INCREMENT,
-    work_id    BIGINT       NOT NULL COMMENT '挂作品，不挂版本',
+    work_id    BIGINT       NOT NULL COMMENT 'Attached to the work, not the edition',
     member_id  BIGINT       NOT NULL,
-    rating     SMALLINT     NOT NULL COMMENT '1–5 星',
+    rating     SMALLINT     NOT NULL COMMENT '1–5 stars',
     comment    VARCHAR(300) NULL,
     created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (review_id),
@@ -234,17 +234,17 @@ CREATE TABLE reviews (
     CONSTRAINT fk_reviews_member FOREIGN KEY (member_id) REFERENCES members(member_id),
     CONSTRAINT ck_reviews_rating CHECK (rating BETWEEN 1 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
- COMMENT='评价：挂作品，一人一作品一条';
+ COMMENT='Review: attached to the work, one per member per work';
 
 
--- ---- 索引说明 ----
---  业务规则  uq_loans_one_open_per_copy（①）、uq_reservations_one_waiting（④）、uq_reviews_work_member（⑤）
---  查询支撑      idx_works_title（Q1，仅前缀有效，中缀 %kw% 用不上）
---                idx_reservations_queue（Q4）、idx_orders_member（Q5）
---                idx_loans_overdue（Q6；MySQL 无部分索引，故用 return_date+due_date 复合索引）
---                idx_loans_loan_date（Q7）、idx_reviews_work（Q8）、idx_copies_edition_status（Q2/Q3）
---  外键支撑      InnoDB 自动为外键列建索引，单列外键不必手写
---  已知冗余      idx_reviews_work 与 uq_reviews_work_member 左前缀重复（报告 §5 已记录）
+-- ---- Index notes ----
+--  Business rules  uq_loans_one_open_per_copy (①), uq_reservations_one_waiting (④), uq_reviews_work_member (⑤)
+--  Query support   idx_works_title (Q1; prefix only, infix %kw% cannot use it)
+--                  idx_reservations_queue (Q4), idx_orders_member (Q5)
+--                  idx_loans_overdue (Q6; MySQL has no partial index, hence the composite return_date+due_date index)
+--                  idx_loans_loan_date (Q7), idx_reviews_work (Q8), idx_copies_edition_status (Q2/Q3)
+--  Foreign keys    InnoDB indexes foreign key columns automatically; single-column keys need no manual index
+--  Known redundancy  idx_reviews_work duplicates the left prefix of uq_reviews_work_member (recorded in report §5)
 
--- ---- 下一步 ----
---  02_seed.sql → 03_constraint_tests.sql（12 项） → 04_queries.sql（8 个查询）
+-- ---- Next ----
+--  02_seed.sql → 03_constraint_tests.sql (12 cases) → 04_queries.sql (8 queries)

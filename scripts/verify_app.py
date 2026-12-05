@@ -105,7 +105,7 @@ def verify_cart(alice, verified):
     expect(post(alice, copy_action(first, "cart")), 303)
     expect(post(alice, copy_action(stale, "cart")), 303)
     expect(alice.get("/cart"), text=first["barcode"])
-    expect(bob.get("/cart"), text="购物袋是空的")
+    expect(bob.get("/cart"), text="Your bag is empty")
 
     expect(post(bob, copy_action(stale, "checkout")), 303)
     count_sql = "SELECT COUNT(*) AS orders FROM orders JOIN members USING (member_id) WHERE username = 'alice'"
@@ -122,7 +122,7 @@ def verify_cart(alice, verified):
     order_id = int(checkout.location.rsplit("/", 1)[-1])
     expect(alice.get(checkout.location), text=replacement["barcode"])
     expect(bob.get(checkout.location), 404)
-    expect(alice.get("/cart"), text="购物袋是空的")
+    expect(alice.get("/cart"), text="Your bag is empty")
     items = sql("""
         SELECT m.username, o.total_amount, oi.copy_id, oi.unit_price, c.status
         FROM orders o JOIN members m USING (member_id) JOIN order_items oi USING (order_id)
@@ -209,7 +209,7 @@ def verify(result):
     unavailable = copy_info("CP-0019")
     reserve_url = f"/works/{unavailable['work_id']}/reserve"
     expect(post(alice, reserve_url), 303)
-    expect(alice.get(f"/works/{unavailable['work_id']}"), text="你排在第 1 位")
+    expect(alice.get(f"/works/{unavailable['work_id']}"), text="you are number 1 in the queue")
     expect(post(alice, reserve_url), 409)
     expect(post(alice, f"/works/{borrow_copy['work_id']}/reserve"), 409)
     waiting = sql("""
@@ -222,7 +222,7 @@ def verify(result):
     expect(post(other, cancel_url), 409)
     expect(post(alice, cancel_url), 303)
     expect(post(alice, cancel_url), 409)
-    expect(alice.get("/account"), text="已取消")
+    expect(alice.get("/account"), text="Cancelled")
     expect(post(alice, reserve_url), 303)
     verified.append("reservation_cancellation_checks_owner_and_reopens_eligibility")
     active = current_loan(overdue_copy)
@@ -299,8 +299,11 @@ def verify(result):
     require(csv_response.mimetype == "text/csv" and str(order_id) in csv_response.get_data(as_text=True),
             "The staff export must include the matching order as CSV.")
     verified.append("staff_activity_filters_and_sales_csv")
-    expect(app.test_client().get("/benchmarks", query_string={"scale": "M", "workload": "mixed"}))
-    verified.append("public_benchmark_dashboard")
+    expect(app.test_client().get("/benchmarks"), 403)
+    expect(alice.get("/benchmarks"), 403)
+    expect(alice.get("/benchmarks/data/m/load"), 403)
+    expect(clerk.get("/benchmarks", query_string={"scale": "M", "workload": "mixed"}))
+    verified.append("clerk_only_benchmark_dashboard_and_downloads")
 
 
 def main():

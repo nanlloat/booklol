@@ -7,25 +7,25 @@ from pymysql.err import IntegrityError
 
 
 STATUSES = {
-    "available": "可借",
-    "for_sale": "可售",
-    "on_loan": "已借出",
-    "sold": "已售出",
-    "lost": "遗失",
+    "available": "Available",
+    "for_sale": "For sale",
+    "on_loan": "On loan",
+    "sold": "Sold",
+    "lost": "Lost",
 }
-CONDITIONS = {"new": "全新", "good": "良好", "fair": "一般"}
+CONDITIONS = {"new": "New", "good": "Good", "fair": "Fair"}
 EDITABLE_STATES = ("available", "for_sale", "lost")
 NEW_STATES = ("available", "for_sale")
 PAGE_SIZE = 30
 ACTIVITY_RANGES = {
-    "today": (0, "今天"),
-    "7": (6, "最近 7 天"),
-    "30": (29, "最近 30 天"),
-    "90": (89, "最近 90 天"),
-    "all": (None, "全部日期"),
+    "today": (0, "Today"),
+    "7": (6, "Last 7 days"),
+    "30": (29, "Last 30 days"),
+    "90": (89, "Last 90 days"),
+    "all": (None, "All dates"),
 }
-LOAN_STATES = {"active": "借阅中", "overdue": "逾期", "returned": "已归还"}
-SALE_STATES = {"paid": "已支付", "pending": "待支付", "cancelled": "已取消"}
+LOAN_STATES = {"active": "Active", "overdue": "Overdue", "returned": "Returned"}
+SALE_STATES = {"paid": "Paid", "pending": "Pending", "cancelled": "Cancelled"}
 LOAN_STATE_SQL = "CASE WHEN l.return_date IS NOT NULL THEN 'returned' WHEN l.due_date < CURRENT_DATE THEN 'overdue' ELSE 'active' END"
 SALE_DATE_SQL = "CASE WHEN o.status = 'paid' THEN o.paid_at ELSE o.created_at END"
 ITEM_COUNT_SQL = "(SELECT COUNT(*) FROM order_items i WHERE i.order_id = o.order_id)"
@@ -82,12 +82,12 @@ def activity_csv(section, records, page):
         return value
 
     if section == "sales":
-        writer.writerow(("订单号", "读者", "用户名", "交易时间", "状态", "件数", "订单金额"))
+        writer.writerow(("Order", "Reader", "Username", "Placed", "Status", "Items", "Total"))
         for record in records:
             writer.writerow((record["order_id"], cell(record["display_name"]), cell(record["username"]),
                              record["event_date"], SALE_STATES[record["status"]], record["item_count"], record["total_amount"]))
     else:
-        writer.writerow(("借阅号", "读者", "用户名", "作品", "副本条码", "借出日", "应还日", "归还日", "状态", "续借次数"))
+        writer.writerow(("Loan", "Reader", "Username", "Title", "Barcode", "Borrowed", "Due", "Returned", "Status", "Renewals"))
         for record in records:
             writer.writerow((record["loan_id"], cell(record["display_name"]), cell(record["username"]), cell(record["title"]),
                              cell(record["barcode"]), record["loan_date"], record["due_date"], record["return_date"],
@@ -258,14 +258,14 @@ def register_staff(app, *, require_role, rows, transaction, lock_work, lock_copy
             for field in ("isbn", "barcode", "copy_condition", "status", "note")
         }
         if not 1 <= len(values["isbn"]) <= 17:
-            return add_form(values, "请输入现有版本的 ISBN 或演示版本编号。", 400)
+            return add_form(values, "Enter the ISBN or demo edition ID of an existing edition.", 400)
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}", values["barcode"]):
-            return add_form(values, "条码应为 1–32 个字符，可使用英文字母、数字、句点、下划线和连字符。", 400)
+            return add_form(values, "Barcode must be 1-32 characters: letters, digits, dot, underscore or hyphen.", 400)
         if values["copy_condition"] not in CONDITIONS or values["status"] not in NEW_STATES or len(values["note"]) > 200:
-            return add_form(values, "请核对品相、初始状态和备注。", 400)
+            return add_form(values, "Check the condition, initial status and note.", 400)
         editions = rows("SELECT edition_id, work_id FROM editions WHERE isbn = %s", (values["isbn"],))
         if not editions:
-            return add_form(values, "未找到该版本，请核对 ISBN 或演示版本编号。", 400)
+            return add_form(values, "No such edition. Check the ISBN or demo edition ID.", 400)
         edition = editions[0]
         try:
             with transaction() as cursor:
@@ -283,8 +283,8 @@ def register_staff(app, *, require_role, rows, transaction, lock_work, lock_copy
         except IntegrityError as error:
             if error.args[0] != 1062:
                 raise
-            return add_form(values, "该条码已登记，请输入另一个条码。", 409)
-        flash("副本已入库，并自动借给预约队首。" if transferred else "副本已入库。", "success")
+            return add_form(values, "That barcode is already registered. Enter another one.", 409)
+        flash("Copy registered and lent to the first reader in the queue." if transferred else "Copy registered.", "success")
         return redirect(url_for("staff.inventory", q=values["barcode"]), code=303)
 
     def copy_details(copy_id):
@@ -321,21 +321,21 @@ def register_staff(app, *, require_role, rows, transaction, lock_work, lock_copy
             for field in ("copy_condition", "status", "note")
         }
         if values["copy_condition"] not in CONDITIONS or values["status"] not in STATUSES or len(values["note"]) > 200:
-            return edit_form(copy_details(copy_id), values, "请核对副本状态、品相和备注。", 400)
+            return edit_form(copy_details(copy_id), values, "Check the status, condition and note.", 400)
         with transaction() as cursor:
             copy = lock_copy(cursor, work_id, copy_id)
             previous = copy["status"]
             desired = values["status"]
             if request.form.get("previous_status") != previous:
-                raise stock_conflict("副本状态已变化，请刷新后重新操作。")
+                raise stock_conflict("The status changed. Refresh and try again.")
             if desired != previous and (previous not in EDITABLE_STATES or desired not in EDITABLE_STATES):
-                raise stock_conflict("借出或售出状态由借阅、归还和结账操作维护。")
+                raise stock_conflict("On-loan and sold states are set by borrow, return and checkout.")
             cursor.execute(
                 "UPDATE copies SET status = %s, copy_condition = %s, note = %s WHERE copy_id = %s",
                 (desired, values["copy_condition"], values["note"] or None, copy_id),
             )
             transferred = desired == "available" and previous != desired and offer_to_queue(cursor, work_id, copy_id)
-        flash("副本已更新，并自动借给预约队首。" if transferred else "副本已更新。", "success")
+        flash("Copy updated and lent to the first reader in the queue." if transferred else "Copy updated.", "success")
         return redirect(url_for("staff.edit_copy", copy_id=copy_id), code=303)
 
     app.register_blueprint(staff)

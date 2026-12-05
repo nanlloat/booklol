@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
-{% set heading = '新增实体副本' if mode == 'add' else '编辑实体副本' %}
+{% set heading = 'Add copy' if mode == 'add' else 'Edit copy' %}
 {% block title %}{{ heading }} · Booklol{% endblock %}
 {% block content %}
-<a class="back" href="{{ url_for('staff.inventory') }}">← 返回库存</a>
+<a class="back" href="{{ url_for('staff.inventory') }}">← Back to inventory</a>
 <section class="page-hero intro">
   <div>
     <h1>{{ heading }}</h1>
@@ -16,38 +16,38 @@
     <div class="form-grid">
       {% if mode == 'add' %}
       <div class="field">
-        <label for="copy-isbn">现有版本 ISBN 或演示编号</label>
+        <label for="copy-isbn">Existing edition ISBN or demo ID</label>
         <input id="copy-isbn" name="isbn" list="known-editions" required maxlength="17" value="{{ values.isbn }}" autocomplete="off">
         <datalist id="known-editions">
           {% for edition in editions %}<option value="{{ edition.isbn }}">{{ edition.title }}</option>{% endfor %}
         </datalist>
       </div>
       <div class="field">
-        <label for="copy-barcode">唯一条码</label>
-        <input id="copy-barcode" name="barcode" required maxlength="32" value="{{ values.barcode or '' }}" placeholder="例如 CP-NEW01" autocomplete="off">
+        <label for="copy-barcode">Unique barcode</label>
+        <input id="copy-barcode" name="barcode" required maxlength="32" value="{{ values.barcode or '' }}" placeholder="e.g. CP-NEW01" autocomplete="off">
       </div>
       {% else %}
       <input type="hidden" name="previous_status" value="{{ copy.status }}">
       {% endif %}
       <div class="field">
-        <label for="copy-condition">品相</label>
+        <label for="copy-condition">Condition</label>
         <select id="copy-condition" name="copy_condition">
           {% for value, label in conditions.items() %}<option value="{{ value }}"{% if value == values.copy_condition %} selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
       </div>
       <div class="field">
-        <label for="copy-status">副本状态</label>
+        <label for="copy-status">Copy status</label>
         <select id="copy-status" name="status" aria-describedby="copy-status-help">
           {% for value in allowed %}<option value="{{ value }}"{% if value == values.status %} selected{% endif %}>{{ statuses[value] }}</option>{% endfor %}
         </select>
-        <span id="copy-status-help" class="muted">{% if allowed|length == 1 %}借出和售出状态由业务操作维护。{% else %}副本进入可借状态时，如有等待预约，会自动借给队首。{% endif %}</span>
+        <span id="copy-status-help" class="muted">{% if allowed|length == 1 %}Loan and sale statuses are maintained by business operations.{% else %}When a copy becomes available, it is lent automatically to the first person in the queue if reservations are waiting.{% endif %}</span>
       </div>
       <div class="field">
-        <label for="copy-note">备注（选填）</label>
+        <label for="copy-note">Note (optional)</label>
         <textarea id="copy-note" name="note" maxlength="200" rows="3">{{ values.note or '' }}</textarea>
       </div>
     </div>
-    <button class="button" type="submit">{{ '登记入库' if mode == 'add' else '保存更改' }}</button>
+    <button class="button" type="submit">{{ 'Register copy' if mode == 'add' else 'Save changes' }}</button>
   </form>
 </div>
 {% endblock %}
